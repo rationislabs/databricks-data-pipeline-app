@@ -62,6 +62,14 @@ def test_freshness_table_marks_stale():
     assert views.freshness_table(df)["status"].tolist() == ["ok", "stale"]
 
 
+def test_freshness_table_flags_data_from_the_future():
+    """A negative age (clock skew, a bad timestamp) is not "ok"."""
+    df = pd.DataFrame(
+        {"endpoint": ["power"], "area": ["at"], "latest_ts": ["x"], "age_hours": [-3.0]}
+    )
+    assert views.freshness_table(df)["status"].tolist() == ["ahead of now: check the clock"]
+
+
 def test_summary_on_the_25_hour_day():
     # 2026-10-25: local hour 2 happens twice. Must not crash, and both rows can rank.
     day = pd.DataFrame(

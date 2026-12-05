@@ -99,6 +99,15 @@ def test_blocks_build_with_two_tabs():
     assert labels == ["Explorer", "Health"]
 
 
+def test_the_date_defaults_to_today_on_every_page_load():
+    """value=today() was read once when the app started: a week later it still said that day."""
+    import gradio as gr
+
+    demo = main.build(FakeQueries())
+    day = next(b for b in demo.blocks.values() if isinstance(b, gr.DateTime))
+    assert day.load_event_to_attach is not None, "the default must be computed per page load"
+
+
 def test_app_yaml_and_bundle_resource_agree():
     app_yaml = yaml.safe_load((ROOT / "app" / "app.yaml").read_text())
     assert app_yaml["command"] == ["python", "main.py"]

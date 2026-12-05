@@ -71,7 +71,7 @@ def build(q=None) -> gr.Blocks:
         with gr.Tab("Explorer"):
             with gr.Row():
                 country = gr.Dropdown(choices, value="at", label="Country")
-                day = gr.DateTime(value=today(), include_time=False, type="string", label="Date")
+                day = gr.DateTime(value=today, include_time=False, type="string", label="Date")
                 compare = gr.Dropdown([("None", "")] + choices, value="", label="Compare with")
                 explore_btn = gr.Button("Explore", variant="primary")
             text = gr.Markdown()

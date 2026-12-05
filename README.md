@@ -119,12 +119,9 @@ and reads it from the environment: `DATABRICKS_HOST` plus `DATABRICKS_TOKEN` (or
 - An error that never goes away on an old date range would block that country on every run.
 - The Health tab adds up 7 days of runs, so its counts are too high, and it doesn't say whether
   a rule drops or warns.
-- The Explorer's default date stays at the day the app was started.
-- Price freshness can show a negative age.
 - Silver reprocesses all of bronze on every run; Databricks' incremental change feed
   (AUTO CDC) would avoid that.
 - The bundle grants the app nothing, so the README's GRANT step is required.
-- GitHub Actions minutes for a private repo may come close to the free 2,000 per month.
 - A failed refresh hides that run's error list.
 - The Mix chart sums all countries until you pick one.
 - Local runs against Databricks leave a temp copy of the data on disk.

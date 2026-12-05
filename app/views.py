@@ -93,4 +93,9 @@ def day_figure(frames: dict[str, pd.DataFrame]) -> go.Figure:
 
 
 def freshness_table(df: pd.DataFrame) -> pd.DataFrame:
-    return df.assign(status=["stale" if a > STALE_HOURS else "ok" for a in df["age_hours"]])
+    def status(age: float) -> str:
+        if age < 0:  # clock skew or a bad timestamp: not "ok"
+            return "ahead of now: check the clock"
+        return "stale" if age > STALE_HOURS else "ok"
+
+    return df.assign(status=[status(a) for a in df["age_hours"]])
