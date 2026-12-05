@@ -69,16 +69,17 @@ def day_figure(frames: dict[str, pd.DataFrame]) -> go.Figure:
         subplot_titles=("Renewable share of load (%)", "Day-ahead price (€/MWh)"),
     )
     for name, df in frames.items():
+        # On the 25-hour day local hour 2 happens twice: the repeat goes half an hour later,
+        # so the line runs on instead of doubling back.
+        x = df["local_hour"] + df.groupby("local_hour").cumcount() * 0.5
         fig.add_trace(
-            go.Scatter(
-                x=df["local_hour"], y=df["renewable_share"], name=name, mode="lines+markers"
-            ),
+            go.Scatter(x=x, y=df["renewable_share"], name=name, mode="lines+markers"),
             row=1,
             col=1,
         )
         fig.add_trace(
             go.Scatter(
-                x=df["local_hour"],
+                x=x,
                 y=df["eur_mwh"],
                 name=name,
                 mode="lines+markers",

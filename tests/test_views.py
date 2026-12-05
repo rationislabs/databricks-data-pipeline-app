@@ -84,3 +84,17 @@ def test_summary_on_the_25_hour_day():
     text = views.summary("at", date(2026, 10, 25), day)
     assert "02:00–03:00 (81 %), 02:00–03:00 (80 %), 01:00–02:00 (70 %)" in text
     assert "02:00–03:00 (79.0 €/MWh)" in text
+
+
+def test_day_figure_on_the_25_hour_day_does_not_double_back():
+    """Local hour 2 happens twice on 2026-10-25; plotted at the same x the line zigzagged."""
+    day = pd.DataFrame(
+        {
+            "local_hour": [1, 2, 2, 3],
+            "renewable_share": [70.0, 80.0, 81.0, 60.0],
+            "eur_mwh": [90.0, 80.0, 79.0, 100.0],
+        }
+    )
+    for trace in views.day_figure({"Austria": day}).data:
+        xs = list(trace.x)
+        assert xs == sorted(xs) and len(set(xs)) == len(xs), xs
