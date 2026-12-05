@@ -38,7 +38,7 @@ et-xmlfile==2.0.0
     # via openpyxl
 fastapi==0.159.0
     # via gradio
-filelock==4.2.4
+filelock==4.3.3
     # via huggingface-hub
 fsspec==2026.9.0
     # via
