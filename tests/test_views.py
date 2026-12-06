@@ -98,3 +98,22 @@ def test_day_figure_on_the_25_hour_day_does_not_double_back():
     for trace in views.day_figure({"Austria": day}).data:
         xs = list(trace.x)
         assert xs == sorted(xs) and len(set(xs)) == len(xs), xs
+
+
+def test_rules_table_says_whether_a_rule_drops_or_warns():
+    df = pd.DataFrame(
+        {
+            "dataset": ["power_15min", "power_15min"],
+            "rule": ["value_present", "share_in_range"],
+            "passed": [10, 5],
+            "failed": [1, 0],
+        }
+    )
+    assert views.rules_table(df)["action"].tolist() == ["drops the row", "warns only"]
+
+
+def test_warn_rules_match_the_pipeline():
+    import rules
+
+    assert views.WARN_RULES == set(rules.POWER_WARN) | set(rules.PRICE_WARN)
+    assert not views.WARN_RULES & (set(rules.POWER_DROP) | set(rules.PRICE_DROP))

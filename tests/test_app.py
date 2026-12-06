@@ -87,7 +87,7 @@ def test_health():
     assert (
         status == ""
         and fresh["status"].tolist() == ["ok"]
-        and len(rules_) == 1
+        and rules_["action"].tolist() == ["drops the row"]
         and len(updates) == 1
     )
     assert list(main.health(FakeQueries(down=True)))[-1] == (main.DOWN, None, None, None)

@@ -100,3 +100,13 @@ def freshness_table(df: pd.DataFrame) -> pd.DataFrame:
         return "stale" if age > STALE_HOURS else "ok"
 
     return df.assign(status=[status(a) for a in df["age_hours"]])
+
+
+# The pipeline's expect_all rules (pipeline/rules.py *_WARN); every other rule drops the row.
+WARN_RULES = {"generation_not_negative", "share_in_range", "price_in_range"}
+
+
+def rules_table(df: pd.DataFrame) -> pd.DataFrame:
+    return df.assign(
+        action=["warns only" if r in WARN_RULES else "drops the row" for r in df["rule"]]
+    )

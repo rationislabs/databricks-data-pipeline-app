@@ -57,7 +57,7 @@ def health(q):
     except Unavailable as e:
         yield (SETUP if e.setup else DOWN), None, None, None
         return
-    yield "", views.freshness_table(fresh), rules, updates
+    yield "", views.freshness_table(fresh), views.rules_table(rules), updates
 
 
 def build(q=None) -> gr.Blocks:
@@ -81,7 +81,7 @@ def build(q=None) -> gr.Blocks:
             load = gr.Button("Load")
             status = gr.Markdown()
             fresh = gr.Dataframe(label=f"Freshness (stale after {views.STALE_HOURS} h)")
-            rules = gr.Dataframe(label="Data-quality rules, last 7 days")
+            rules = gr.Dataframe(label="Data-quality rules, last completed run")
             updates = gr.Dataframe(label="Last pipeline runs")
             load.click(partial(health, q), None, [status, fresh, rules, updates])
     return demo

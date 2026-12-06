@@ -61,7 +61,8 @@ Silver applies expectations (SQL in `pipeline/rules.py`, tested locally with the
 | generation ≥ −1 MW; shares 0–100 %; price −500…4000 €/MWh | keep, count a warning |
 
 Nothing ever fails the pipeline: one bad value must not stop seven countries. The app's
-Health tab shows rows dropped and warned per rule, freshness per area, and the last runs.
+Health tab shows, for the last completed run, rows checked per rule and whether the rule drops or
+only warns, plus freshness per area and the last runs.
 
 ## Run it locally
 
@@ -117,8 +118,6 @@ and reads it from the environment: `DATABRICKS_HOST` plus `DATABRICKS_TOKEN` (or
 ## Known issues to fix
 
 - An error that never goes away on an old date range would block that country on every run.
-- The Health tab adds up 7 days of runs, so its counts are too high, and it doesn't say whether
-  a rule drops or warns.
 - Silver reprocesses all of bronze on every run; Databricks' incremental change feed
   (AUTO CDC) would avoid that.
 - The bundle grants the app nothing, so the README's GRANT step is required.

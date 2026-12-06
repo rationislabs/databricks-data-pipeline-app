@@ -36,12 +36,17 @@ FRESHNESS = """SELECT endpoint, area, latest_ts,
 FROM {c}.gold.freshness
 ORDER BY endpoint, area"""
 
+# One run only: the event log has a flow_progress row per batch and run, so a
+# week of runs counted the same rows again on every run.
 EXPECTATIONS = """SELECT e.dataset, e.name AS rule,
   sum(e.passed_records) AS passed, sum(e.failed_records) AS failed
 FROM {c}.gold.pipeline_events
 LATERAL VIEW explode(from_json(details:flow_progress.data_quality.expectations,
   'array<struct<name: string, dataset: string, passed_records: bigint, failed_records: bigint>>')) x AS e
-WHERE event_type = 'flow_progress' AND timestamp >= current_timestamp() - INTERVAL 7 DAYS
+WHERE event_type = 'flow_progress'
+  AND origin.update_id = (SELECT origin.update_id FROM {c}.gold.pipeline_events
+    WHERE event_type = 'update_progress' AND details:update_progress.state = 'COMPLETED'
+    ORDER BY timestamp DESC LIMIT 1)
 GROUP BY e.dataset, e.name
 ORDER BY e.dataset, e.name"""
 

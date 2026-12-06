@@ -138,3 +138,10 @@ def test_the_cache_is_bounded_and_keeps_what_is_used(clock):
 def test_a_catalog_starting_with_a_digit_is_refused(clock):
     with pytest.raises(ValueError):
         queries.Queries(FakeConn(), clock=clock, catalog="2024")
+
+
+def test_expectations_count_only_the_latest_completed_run():
+    # The event log has one flow_progress row per batch and run; summing a week of
+    # runs counted the same rows again on every run.
+    sql = queries.EXPECTATIONS
+    assert "origin.update_id" in sql and "'COMPLETED'" in sql and "DAYS" not in sql
