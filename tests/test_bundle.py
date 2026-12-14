@@ -7,8 +7,10 @@ ROOT = Path(__file__).resolve().parent.parent
 TABLES = [
     "bronze.power_raw",
     "bronze.price_raw",
+    "bronze.forecast_raw",
     "silver.power_15min",
     "silver.price_15min",
+    "silver.ren_share_forecast",
     "gold.mix_hourly",
     "gold.mix_daily",
     "gold.price_vs_renewables",
@@ -66,7 +68,14 @@ def test_pipeline_defines_every_table_with_its_rules():
     ast.parse(src)
     for t in TABLES:
         assert f'.{t}"' in src, t
-    for r in ("rules.POWER_DROP", "rules.POWER_WARN", "rules.PRICE_DROP", "rules.PRICE_WARN"):
+    for r in (
+        "rules.POWER_DROP",
+        "rules.POWER_WARN",
+        "rules.PRICE_DROP",
+        "rules.PRICE_WARN",
+        "rules.FORECAST_DROP",
+        "rules.FORECAST_WARN",
+    ):
         assert r in src
     assert '"cloudFiles.allowOverwrites", "true"' in src
 

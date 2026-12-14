@@ -30,3 +30,11 @@ PRICE_DROP = {
     "price_present": "eur_mwh IS NOT NULL AND NOT isnan(eur_mwh)",
 }
 PRICE_WARN = {"price_in_range": "eur_mwh IS NULL OR eur_mwh BETWEEN -500 AND 4000"}
+FORECAST_DROP = {
+    "ts_present": "ts_utc IS NOT NULL",
+    "known_country": f"country IN ({_in(COUNTRIES)})",
+    "share_present": "ren_share IS NOT NULL AND NOT isnan(ren_share)",
+}
+FORECAST_WARN = {
+    "forecast_share_in_range": "ren_share IS NULL OR ren_share BETWEEN 0 AND 100",
+}

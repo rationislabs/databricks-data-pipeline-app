@@ -91,3 +91,33 @@ def test_malformed_timestamp_is_null_even_under_ansi(spark, tmp_path):
         assert p.filter("ts_utc IS NULL").count() == 16
     finally:
         spark.conf.set("spark.sql.ansi.enabled", "false")
+
+
+FORECAST_AT = EC / "forecast/at/2026-12-14T1534Z.json"
+
+
+def test_silver_forecast_from_the_v1_snapshot(spark):
+    f = transforms.silver_forecast(bronze(spark, FORECAST_AT))
+    assert f.count() == 288
+    first = f.orderBy("ts_utc").first()
+    assert (first.country, first.ts_utc, first.ren_share) == (
+        "at",
+        datetime(2026, 12, 13, 23, 0),
+        81.2,
+    )
+    assert first.local_date == date(2026, 12, 14) and first.timezone == "Europe/Vienna"
+    assert first.fetched_at == datetime(2026, 12, 14, 15, 34)
+
+
+def test_newest_forecast_snapshot_wins(spark, tmp_path):
+    data = json.loads(FORECAST_AT.read_bytes())
+    folder = tmp_path / "forecast" / "at"
+    folder.mkdir(parents=True)
+    (folder / "2026-12-14T2000Z.json").write_text(
+        json.dumps({**data, "ren_share": [11.0] + data["ren_share"][1:]})
+    )
+    (folder / "2026-12-14T1534Z.json").write_bytes(FORECAST_AT.read_bytes())
+    os.utime(folder / "2026-12-14T1534Z.json")  # written later, but the older snapshot
+    f = transforms.silver_forecast(bronze(spark, *sorted(folder.iterdir())))
+    assert f.count() == 288
+    assert f.orderBy("ts_utc").first().ren_share == 11.0

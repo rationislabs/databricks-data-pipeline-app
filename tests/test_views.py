@@ -115,5 +115,9 @@ def test_rules_table_says_whether_a_rule_drops_or_warns():
 def test_warn_rules_match_the_pipeline():
     import rules
 
-    assert views.WARN_RULES == set(rules.POWER_WARN) | set(rules.PRICE_WARN)
-    assert not views.WARN_RULES & (set(rules.POWER_DROP) | set(rules.PRICE_DROP))
+    assert views.WARN_RULES == set(rules.POWER_WARN) | set(rules.PRICE_WARN) | set(
+        rules.FORECAST_WARN
+    )
+    assert not views.WARN_RULES & (
+        set(rules.POWER_DROP) | set(rules.PRICE_DROP) | set(rules.FORECAST_DROP)
+    )

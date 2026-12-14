@@ -103,7 +103,12 @@ def freshness_table(df: pd.DataFrame) -> pd.DataFrame:
 
 
 # The pipeline's expect_all rules (pipeline/rules.py *_WARN); every other rule drops the row.
-WARN_RULES = {"generation_not_negative", "share_in_range", "price_in_range"}
+WARN_RULES = {
+    "generation_not_negative",
+    "share_in_range",
+    "price_in_range",
+    "forecast_share_in_range",
+}
 
 
 def rules_table(df: pd.DataFrame) -> pd.DataFrame:

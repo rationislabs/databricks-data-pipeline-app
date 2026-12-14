@@ -42,6 +42,7 @@ KIND = {
     "renewable_share_of_generation": "share",
     "renewable_share_of_load": "share",
 }
+LOCAL_TZ = "Europe/Vienna"  # all seven countries share CET/CEST
 RENEWABLE_SHARE = "renewable_share_of_load"  # the one definition used everywhere
 PRICE_SERIES = "day_ahead_price"
 

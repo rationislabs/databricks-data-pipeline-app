@@ -48,6 +48,14 @@ def price_raw():
     return _landing("price")
 
 
+@dlt.table(
+    name=f"{CATALOG}.bronze.forecast_raw",
+    comment="Energy-Charts renewable-share forecast snapshots, as fetched.",
+)
+def forecast_raw():
+    return _landing("forecast")
+
+
 @dlt.table(name=f"{CATALOG}.silver.power_15min", comment="One row per area, series and interval.")
 @dlt.expect_all_or_drop(rules.POWER_DROP)
 @dlt.expect_all(rules.POWER_WARN)
@@ -60,6 +68,16 @@ def power_15min():
 @dlt.expect_all(rules.PRICE_WARN)
 def price_15min():
     return transforms.silver_price(_read("bronze.price_raw"))
+
+
+@dlt.table(
+    name=f"{CATALOG}.silver.ren_share_forecast",
+    comment="Forecast renewable share of load per country and quarter-hour, newest snapshot.",
+)
+@dlt.expect_all_or_drop(rules.FORECAST_DROP)
+@dlt.expect_all(rules.FORECAST_WARN)
+def ren_share_forecast():
+    return transforms.silver_forecast(_read("bronze.forecast_raw"))
 
 
 @dlt.table(name=f"{CATALOG}.gold.mix_hourly", comment="Average MW per generation source and hour.")
@@ -86,4 +104,6 @@ def green_hours():
 
 @dlt.table(name=f"{CATALOG}.gold.freshness", comment="Newest timestamp per endpoint and area.")
 def freshness():
-    return transforms.freshness(_read("silver.power_15min"), _read("silver.price_15min"))
+    return transforms.freshness(
+        _read("silver.power_15min"), _read("silver.price_15min"), _read("silver.ren_share_forecast")
+    )

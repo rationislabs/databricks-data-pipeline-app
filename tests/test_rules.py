@@ -97,3 +97,32 @@ def test_warnings_ignore_missing_values(spark):
             assert not fails(spark, POWER_COLS, row, expr), expr
     for expr in rules.PRICE_WARN.values():
         assert not fails(spark, PRICE_COLS, with_(GOOD_PRICE, 5, None), expr), expr
+
+
+FORECAST_COLS = "country string, timezone string, fetched_at timestamp, ts_utc timestamp, local_date date, ren_share double"
+GOOD_FORECAST = ("at", "Europe/Vienna", T, T, T.date(), 60.0)
+
+
+@pytest.mark.parametrize("rules_", [rules.FORECAST_DROP, rules.FORECAST_WARN])
+def test_good_forecast_row_passes_every_rule(spark, rules_):
+    for expr in rules_.values():
+        assert not fails(spark, FORECAST_COLS, GOOD_FORECAST, expr), expr
+
+
+@pytest.mark.parametrize(
+    "name,bad",
+    [
+        ("ts_present", with_(GOOD_FORECAST, 3, None)),
+        ("known_country", with_(GOOD_FORECAST, 0, "xx")),
+        ("share_present", with_(GOOD_FORECAST, 5, None)),
+        ("share_present", with_(GOOD_FORECAST, 5, float("nan"))),
+    ],
+)
+def test_each_forecast_drop_rule_catches_its_fault(spark, name, bad):
+    assert fails(spark, FORECAST_COLS, bad, rules.FORECAST_DROP[name])
+
+
+def test_a_share_over_100_only_warns(spark):
+    bad = with_(GOOD_FORECAST, 5, 120.0)
+    assert fails(spark, FORECAST_COLS, bad, rules.FORECAST_WARN["forecast_share_in_range"])
+    assert not any(fails(spark, FORECAST_COLS, bad, e) for e in rules.FORECAST_DROP.values())

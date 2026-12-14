@@ -3,13 +3,16 @@ on a local Spark session in the tests. pipeline.py only wires these to Databrick
 
 from __future__ import annotations
 
-from model import KIND, PRICE_SERIES, RENEWABLE_SHARE, ZONE_OF
+from model import KIND, LOCAL_TZ, PRICE_SERIES, RENEWABLE_SHARE, ZONE_OF
 from pyspark.sql import Column, DataFrame, Window
 from pyspark.sql import functions as F
 
 _DATA = "data array<struct<timestamp: string, values: map<string, double>>>"
 POWER_SCHEMA = f"country string, timezone string, interval_minutes int, {_DATA}"
 PRICE_SCHEMA = f"bidding_zone string, timezone string, interval_minutes int, {_DATA}"
+FORECAST_SCHEMA = "unix_seconds array<bigint>, ren_share array<double>"
+# forecast/<country>/<fetched at, UTC>.json: ingest names the snapshot files this way
+_FORECAST_PATH = r"/forecast/([a-z]+)/(\d{4}-\d{2}-\d{2}T\d{4}Z)\.json$"
 
 
 def _lookup(mapping: dict[str, str], col: str) -> Column:
@@ -54,9 +57,9 @@ def _times(df: DataFrame) -> DataFrame:
     )
 
 
-def latest(df: DataFrame, keys: list[str]) -> DataFrame:
-    """One row per key: the one from the most recently written file wins."""
-    w = Window.partitionBy(*keys).orderBy(F.col("file_mtime").desc())
+def latest(df: DataFrame, keys: list[str], order: str = "file_mtime") -> DataFrame:
+    """One row per key: the one from the most recently written file wins (or the newest `order`)."""
+    w = Window.partitionBy(*keys).orderBy(F.col(order).desc())
     return df.withColumn("_n", F.row_number().over(w)).filter("_n = 1").drop("_n", "file_mtime")
 
 
@@ -73,6 +76,36 @@ def silver_price(bronze: DataFrame) -> DataFrame:
     rows = rows.filter(F.col("series") == PRICE_SERIES).withColumnRenamed("value", "eur_mwh")
     return latest(rows, ["zone", "ts_utc"]).select(
         "zone", "timezone", "minutes", "ts_utc", "local_date", "eur_mwh"
+    )
+
+
+def silver_forecast(bronze: DataFrame) -> DataFrame:
+    """One row per country and quarter-hour of the renewable-share forecast (share of load);
+    the newest snapshot wins. Country and fetch time come from the file name."""
+    j = bronze.select(
+        F.from_json("payload", FORECAST_SCHEMA).alias("j"),
+        F.regexp_extract("file_path", _FORECAST_PATH, 1).alias("country"),
+        F.to_timestamp(
+            F.regexp_extract("file_path", _FORECAST_PATH, 2), "yyyy-MM-dd'T'HHmm'Z'"
+        ).alias("fetched_at"),
+        "file_mtime",
+    )
+    rows = j.select(
+        "country",
+        "fetched_at",
+        "file_mtime",
+        F.explode(F.arrays_zip("j.unix_seconds", "j.ren_share")).alias("p"),
+    ).select(
+        "country",
+        F.lit(LOCAL_TZ).alias("timezone"),
+        "fetched_at",
+        F.timestamp_seconds("p.unix_seconds").alias("ts_utc"),
+        F.col("p.ren_share").alias("ren_share"),
+        "file_mtime",
+    )
+    rows = rows.withColumn("local_date", F.to_date(F.from_utc_timestamp("ts_utc", F.lit(LOCAL_TZ))))
+    return latest(rows, ["country", "ts_utc"], order="fetched_at").select(
+        "country", "timezone", "fetched_at", "ts_utc", "local_date", "ren_share"
     )
 
 
@@ -121,12 +154,15 @@ def green_hours(pvr: DataFrame) -> DataFrame:
     ).withColumn("rank_cheap", F.rank().over(day.orderBy(F.col("eur_mwh").asc_nulls_last())))
 
 
-def freshness(power: DataFrame, price: DataFrame) -> DataFrame:
-    """The newest timestamp per (endpoint, area). Age is computed when queried."""
+def freshness(power: DataFrame, price: DataFrame, forecast: DataFrame) -> DataFrame:
+    """The newest timestamp per (endpoint, area); for the forecast, when it was last fetched.
+    Age is computed when queried."""
     p = power.groupBy(F.col("country").alias("area")).agg(F.max("ts_utc").alias("latest_ts"))
     q = price.groupBy(F.col("zone").alias("area")).agg(F.max("ts_utc").alias("latest_ts"))
+    f = forecast.groupBy(F.col("country").alias("area")).agg(F.max("fetched_at").alias("latest_ts"))
     return (
         p.withColumn("endpoint", F.lit("power"))
         .unionByName(q.withColumn("endpoint", F.lit("price")))
+        .unionByName(f.withColumn("endpoint", F.lit("forecast")))
         .select("endpoint", "area", "latest_ts")
     )
