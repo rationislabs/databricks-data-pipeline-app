@@ -145,3 +145,11 @@ def test_expectations_count_only_the_latest_completed_run():
     # runs counted the same rows again on every run.
     sql = queries.EXPECTATIONS
     assert "origin.update_id" in sql and "'COMPLETED'" in sql and "DAYS" not in sql
+
+
+def test_hours_query_params(clock):
+    conn = FakeConn()
+    queries.Queries(conn, clock=clock, catalog="cat").hours("at", date(2026, 12, 15))
+    sql, params = conn.executed[0]
+    assert "`cat`.gold.tomorrow_hours" in sql and "ORDER BY hour_utc" in sql
+    assert params == {"country": "at", "day": "2026-12-15"}

@@ -31,6 +31,13 @@ FROM {c}.gold.green_hours
 WHERE country = :country AND local_date = :day
 ORDER BY local_hour"""
 
+# The agent's data layer: rows of one country and day, nothing searched or ranked here.
+HOURS = """SELECT local_date, local_hour, renewable_share, eur_mwh, ct_kwh, rank_green, rank_cheap,
+  prices_published, forecast_available
+FROM {c}.gold.tomorrow_hours
+WHERE country = :country AND local_date = :day
+ORDER BY hour_utc"""
+
 FRESHNESS = """SELECT endpoint, area, latest_ts,
   round((unix_timestamp(current_timestamp()) - unix_timestamp(latest_ts)) / 3600, 1) AS age_hours
 FROM {c}.gold.freshness
@@ -123,6 +130,9 @@ class Queries:
 
     def day(self, country: str, day: date) -> pd.DataFrame:
         return self._run(DAY, {"country": country, "day": day.isoformat()})
+
+    def hours(self, country: str, day: date) -> pd.DataFrame:
+        return self._run(HOURS, {"country": country, "day": day.isoformat()})
 
     def freshness(self) -> pd.DataFrame:
         return self._run(FRESHNESS)
