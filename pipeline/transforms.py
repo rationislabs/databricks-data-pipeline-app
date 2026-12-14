@@ -154,6 +154,45 @@ def green_hours(pvr: DataFrame) -> DataFrame:
     ).withColumn("rank_cheap", F.rank().over(day.orderBy(F.col("eur_mwh").asc_nulls_last())))
 
 
+def tomorrow_hours(forecast: DataFrame, price: DataFrame, today: Column) -> DataFrame:
+    """Today and tomorrow per country and hour: forecast renewable share and wholesale price
+    (€/MWh and ct/kWh), either side null when missing, ranked per day (1 = greenest, 1 =
+    cheapest; null where the value is null), and per-day flags for what exists."""
+    share = forecast.groupBy("country", F.date_trunc("hour", "ts_utc").alias("hour_utc")).agg(
+        F.avg("ren_share").alias("renewable_share")
+    )
+    country_of = {zone: country for country, zone in ZONE_OF.items()}
+    hourly_price = price.groupBy(
+        _lookup(country_of, "zone").alias("country"),
+        F.date_trunc("hour", "ts_utc").alias("hour_utc"),
+    ).agg(F.avg("eur_mwh").alias("eur_mwh"))
+    rows = (
+        share.join(hourly_price, ["country", "hour_utc"], "full")
+        .withColumn("zone", _lookup(ZONE_OF, "country"))
+        .withColumn("timezone", F.lit(LOCAL_TZ))
+    )
+    rows = _local(rows).filter(F.col("local_date").between(today, F.date_add(today, 1)))
+    day = Window.partitionBy("country", "local_date")
+
+    def rank(value: str, order: Column) -> Column:
+        return F.when(F.col(value).isNotNull(), F.rank().over(day.orderBy(order)))
+
+    return rows.select(
+        "country",
+        "zone",
+        "hour_utc",
+        "local_date",
+        "local_hour",
+        "renewable_share",
+        "eur_mwh",
+        (F.col("eur_mwh") / 10).alias("ct_kwh"),
+        rank("renewable_share", F.col("renewable_share").desc_nulls_last()).alias("rank_green"),
+        rank("eur_mwh", F.col("eur_mwh").asc_nulls_last()).alias("rank_cheap"),
+        (F.count("eur_mwh").over(day) > 0).alias("prices_published"),
+        (F.count("renewable_share").over(day) > 0).alias("forecast_available"),
+    )
+
+
 def freshness(power: DataFrame, price: DataFrame, forecast: DataFrame) -> DataFrame:
     """The newest timestamp per (endpoint, area); for the forecast, when it was last fetched.
     Age is computed when queried."""

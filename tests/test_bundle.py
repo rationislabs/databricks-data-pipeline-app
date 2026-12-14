@@ -15,6 +15,7 @@ TABLES = [
     "gold.mix_daily",
     "gold.price_vs_renewables",
     "gold.green_hours",
+    "gold.tomorrow_hours",
     "gold.freshness",
 ]
 
