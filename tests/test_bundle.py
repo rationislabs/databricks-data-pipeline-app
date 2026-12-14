@@ -81,6 +81,7 @@ def test_workflows_are_gated_and_pinned():
                 assert "@" in step["uses"] and len(step["uses"].split("@")[1]) == 40
     ingest = load(".github/workflows/ingest.yml")
     assert ingest[True]["schedule"][0]["cron"] == "23 */6 * * *"  # PyYAML reads `on:` as True
+    assert ingest[True]["schedule"][1]["cron"] == "7 13 * * *"  # after the day-ahead auction
 
 
 def test_deploy_never_runs_fork_code():

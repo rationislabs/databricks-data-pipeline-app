@@ -9,7 +9,7 @@ import argparse
 import os
 import re
 import sys
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -75,11 +75,14 @@ def main(argv: list[str] | None = None) -> int:
             store,
             energy_charts.EnergyCharts(http),
             today=today_cet(),
+            now=datetime.now(UTC),
             since=args.since,
             budget_s=args.budget_minutes * 60,
             refresh=do_refresh,
         )
     print(f"{summary.files} files uploaded, {summary.skipped} ranges left for the next run")
+    for w in summary.warnings:
+        print(f"warning: {w}", file=sys.stderr)
     for e in summary.errors:
         print(f"error: {e}", file=sys.stderr)
     return 1 if summary.errors else 0

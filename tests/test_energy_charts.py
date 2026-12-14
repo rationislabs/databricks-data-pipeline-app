@@ -133,3 +133,36 @@ def test_retry_after_as_an_http_date():
 
     when = format_datetime(datetime.now(UTC) + timedelta(seconds=30), usegmt=True)
     assert 25 <= retry_after(httpx.Response(429, headers={"retry-after": when})) <= 31
+
+
+FORECAST = "https://api.energy-charts.info/ren_share_forecast"
+FORECAST_AT = EC / "forecast/at/2026-12-14T1534Z.json"
+
+
+def test_forecast_uses_v1_and_its_own_throttle(api, clock):
+    charts, mock = api
+    route = mock.get(FORECAST).respond(200, content=FORECAST_AT.read_bytes())
+    mock.get(PRICE).respond(200, json={"data": []})
+    assert charts.forecast("at") == FORECAST_AT.read_bytes()
+    req = route.calls[0].request
+    assert dict(req.url.params) == {"country": "at"}
+    assert req.headers["user-agent"] == ec.USER_AGENT
+    charts.fetch("price", "AT", D1, D2)  # another endpoint: no wait
+    charts.forecast("de")  # same endpoint: waits the rest of 31 s
+    assert clock.slept == [31.0]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [b"not JSON", b'{"unix_seconds": [1], "ren_share": []}', b'{"data": []}', b"[1]"],
+)
+def test_check_forecast_rejects_bodies_without_parallel_arrays(body):
+    with pytest.raises(ec.FetchError):
+        ec.check_forecast(body, "forecast at")
+
+
+def test_the_real_forecast_passes_the_check():
+    import json
+
+    ec.check_forecast(FORECAST_AT.read_bytes(), "forecast at")
+    assert len(json.loads(FORECAST_AT.read_bytes())["unix_seconds"]) == 288

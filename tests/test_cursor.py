@@ -59,3 +59,13 @@ def test_since_never_leaves_a_gap():
     c = {"power/at": date(2026, 10, 5)}
     cur.advance(c, "power/at", date(2026, 10, 1), date(2026, 10, 8), today)
     assert c == {"power/at": date(2026, 10, 7)}  # overlapping re-fetch: fine
+
+
+def test_ranges_until_tomorrow():
+    assert cur.ranges(date(2026, 12, 13), date(2026, 12, 14), until=date(2026, 12, 15)) == [
+        (date(2026, 12, 13), date(2026, 12, 15))
+    ]
+    assert cur.ranges(date(2026, 12, 30), date(2026, 12, 31), until=date(2027, 1, 1))[-1] == (
+        date(2027, 1, 1),
+        date(2027, 1, 1),
+    )

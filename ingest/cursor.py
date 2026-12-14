@@ -23,8 +23,12 @@ def dump(cursor: dict[str, date]) -> bytes:
     return (json.dumps(data, indent=1) + "\n").encode()
 
 
-def ranges(last: date | None, today: date, since: date | None = None) -> list[tuple[date, date]]:
-    """From where we are through today; yesterday is always fetched again (late corrections)."""
+def ranges(
+    last: date | None, today: date, since: date | None = None, until: date | None = None
+) -> list[tuple[date, date]]:
+    """From where we are through `until` (default today; tomorrow for day-ahead prices);
+    yesterday is always fetched again (late corrections)."""
+    until = until or today
     if since is not None:
         start = since
     elif last is None:
@@ -32,9 +36,9 @@ def ranges(last: date | None, today: date, since: date | None = None) -> list[tu
     else:
         start = min(last + DAY, today - DAY)
     out = []
-    while start <= today:
+    while start <= until:
         month_end = date(start.year, start.month, calendar.monthrange(start.year, start.month)[1])
-        end = min(month_end, today)
+        end = min(month_end, until)
         out.append((start, end))
         start = end + DAY
     return out

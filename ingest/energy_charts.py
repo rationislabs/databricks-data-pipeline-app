@@ -18,6 +18,9 @@ MIN_INTERVAL = 31.0
 BACKOFF = (10.0, 30.0, 90.0)
 MAX_429 = 5
 ENDPOINTS = {"power": ("public_power", "country"), "price": ("price", "bzn")}
+# ponytail: v1, because /v2/ren_share_forecast answered HTTP 500 for every country (2026-12-14);
+# the ingest warns when v1 reports itself deprecated.
+FORECAST_URL = "https://api.energy-charts.info/ren_share_forecast"
 
 
 class FetchError(Exception):
@@ -56,6 +59,18 @@ def check(body: bytes, what: str) -> None:
         raise FetchError(f"{what}: no data list")
 
 
+def check_forecast(body: bytes, what: str) -> None:
+    """v1 forecast: parallel arrays. Only unix_seconds and ren_share are; solar_share can be shorter."""
+    try:
+        data = json.loads(body)
+    except ValueError as e:
+        raise FetchError(f"{what}: not JSON") from e
+    ts = data.get("unix_seconds") if isinstance(data, dict) else None
+    share = data.get("ren_share") if isinstance(data, dict) else None
+    if not (isinstance(ts, list) and ts and isinstance(share, list) and len(share) == len(ts)):
+        raise FetchError(f"{what}: no unix_seconds and ren_share of equal length")
+
+
 class EnergyCharts:
     def __init__(self, http: httpx.Client, *, clock=time.monotonic, sleep=time.sleep) -> None:
         self._http = http
@@ -67,11 +82,21 @@ class EnergyCharts:
         path, key = ENDPOINTS[endpoint]
         params = {key: area, "start": start.isoformat(), "end": end.isoformat()}
         what = f"{endpoint} {area} {start}..{end}"
+        return self._request(endpoint, f"/{path}", params, what, check)
+
+    def forecast(self, country: str) -> bytes:
+        """Renewable share of load, forecast from today on (a snapshot, no date range)."""
+        params = {"country": country}
+        return self._request(
+            "forecast", FORECAST_URL, params, f"forecast {country}", check_forecast
+        )
+
+    def _request(self, endpoint: str, url: str, params: dict, what: str, check_body) -> bytes:
         retries = throttled = 0
         while True:
             self._wait(endpoint)
             try:
-                r = self._http.get(f"/{path}", params=params)
+                r = self._http.get(url, params=params)
                 problem = f"HTTP {r.status_code}" if r.status_code >= 500 else None
             except httpx.TransportError as e:
                 r, problem = None, repr(e)
@@ -88,7 +113,7 @@ class EnergyCharts:
                 raise FetchError(f"{what}: {problem}")
             if r.status_code != 200:
                 raise FetchError(f"{what}: HTTP {r.status_code}")
-            check(r.content, what)
+            check_body(r.content, what)
             return r.content
 
     def _wait(self, endpoint: str) -> None:
