@@ -11,8 +11,6 @@ dependencies = [
 [tool.uv]
 package = false
 default-groups = ["dev", "spark", "app", "eval"]
-# gradio caps pillow <13, but 12.x has critical CVEs and the app never decodes images.
-override-dependencies = ["pillow>=13"]
 
 [dependency-groups]
 dev = [
@@ -26,7 +24,7 @@ spark = [
   "pyspark==4.2.0",  # local tests only (Java 17 or newer); Databricks runs its own Spark
 ]
 app = [
-  "gradio>=6.29,<7",
+  "gradio>=6.32,<7",  # 6.32: the first that allows pillow 13 (12.x has critical CVEs)
   "plotly>=7.1,<8",
   "pandas>=2.2,<4",
   "databricks-sql-connector>=4.6,<5",

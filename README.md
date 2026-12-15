@@ -114,7 +114,9 @@ and reads it from the environment: `DATABRICKS_HOST` plus `DATABRICKS_TOKEN` (or
 
 1. Create a Databricks Free Edition account for Rationis Labs.
 2. Create a service principal with an OAuth secret (Settings → Identity and access), or a
-   personal access token if Free Edition does not offer service principals.
+   personal access token if Free Edition does not offer service principals. A scoped token
+   also needs the `mlflow` scope: the bundle creates the agent's experiment (without it, Deploy
+   fails with "does not have required scopes: mlflow").
 3. In the GitHub repo, in this order: an environment `prod` (Settings → Environments) limited
    to the `main` branch, holding the secrets `DATABRICKS_CLIENT_ID` and
    `DATABRICKS_CLIENT_SECRET`, or `DATABRICKS_TOKEN` (no repository-level copies: any branch

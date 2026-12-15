@@ -53,7 +53,7 @@ fsspec==2026.9.0
     #   huggingface-hub
 google-auth==2.62.0
     # via databricks-sdk
-gradio==6.30.0
+gradio==6.33.0
 gradio-client==2.7.2
     # via
     #   gradio

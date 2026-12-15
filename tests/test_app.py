@@ -237,3 +237,39 @@ def test_the_app_ships_mlflow_tracing_not_all_of_mlflow():
     assert not any(
         line.startswith(("mlflow==", "mlflow-skinny==", "scikit-learn==")) for line in lines
     )
+
+
+def test_app_requirements_resolve_without_overrides():
+    """Databricks Apps installs app/requirements.txt with plain pip, which knows nothing of
+    uv's override-dependencies: every pin must satisfy what the other pins require."""
+    from importlib.metadata import PackageNotFoundError, requires
+
+    from packaging.markers import default_environment
+    from packaging.requirements import Requirement
+    from packaging.utils import canonicalize_name
+
+    env = {
+        **default_environment(),
+        "python_version": "3.11",
+        "python_full_version": "3.11.0",
+        "sys_platform": "linux",
+    }
+    pins = {}
+    for line in (ROOT / "app" / "requirements.txt").read_text().splitlines():
+        if line and not line.startswith((" ", "#")):
+            req = Requirement(line)
+            if req.marker is None or req.marker.evaluate(env):
+                pins[canonicalize_name(req.name)] = next(iter(req.specifier)).version
+    broken = []
+    for name in pins:
+        try:
+            deps = requires(name) or []
+        except PackageNotFoundError:
+            continue
+        for dep in map(Requirement, deps):
+            if dep.marker is not None and not dep.marker.evaluate({**env, "extra": ""}):
+                continue
+            pinned = pins.get(canonicalize_name(dep.name))
+            if pinned is not None and not dep.specifier.contains(pinned, prereleases=True):
+                broken.append(f"{name} needs {dep}, pinned {pinned}")
+    assert broken == []
