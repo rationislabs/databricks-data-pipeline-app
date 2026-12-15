@@ -155,7 +155,8 @@ def green_hours(pvr: DataFrame) -> DataFrame:
 
 
 def tomorrow_hours(forecast: DataFrame, price: DataFrame, today: Column) -> DataFrame:
-    """Today and tomorrow per country and hour: forecast renewable share and wholesale price
+    """Yesterday through the day after tomorrow per country and hour (so "tomorrow" still
+    answers after midnight, before the next refresh): forecast renewable share and wholesale price
     (€/MWh and ct/kWh), either side null when missing, ranked per day (1 = greenest, 1 =
     cheapest; null where the value is null), and per-day flags for what exists."""
     share = forecast.groupBy("country", F.date_trunc("hour", "ts_utc").alias("hour_utc")).agg(
@@ -171,7 +172,8 @@ def tomorrow_hours(forecast: DataFrame, price: DataFrame, today: Column) -> Data
         .withColumn("zone", _lookup(ZONE_OF, "country"))
         .withColumn("timezone", F.lit(LOCAL_TZ))
     )
-    rows = _local(rows).filter(F.col("local_date").between(today, F.date_add(today, 1)))
+    window = F.col("local_date").between(F.date_sub(today, 1), F.date_add(today, 2))
+    rows = _local(rows).filter(window)
     day = Window.partitionBy("country", "local_date")
 
     def rank(value: str, order: Column) -> Column:

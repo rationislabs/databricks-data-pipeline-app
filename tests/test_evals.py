@@ -67,3 +67,30 @@ def test_eval_job_points_at_the_harness():
     )
     env = next(e for e in job["environments"] if e["environment_key"] == task["environment_key"])
     assert any("app/requirements.txt" in d for d in env["spec"]["dependencies"])
+
+
+def test_rate_limited_rows_are_counted_not_hidden(tmp_path, monkeypatch):
+    import httpx
+    import mlflow
+    import openai
+    from mlflow.genai.scorers import scorer
+
+    @scorer
+    def has_answer(outputs) -> bool:
+        return bool(outputs["answer"])
+
+    req = httpx.Request("POST", "https://x.invalid")
+    limited = openai.RateLimitError("q", response=httpx.Response(429, request=req), body=None)
+    predict = run.predict_fn(FakeModel([limited]), "fake", tools=example_tools, system="")
+    mlflow.set_tracking_uri(f"sqlite:///{tmp_path}/m.db")
+    metrics = run.evaluate([ROW, ROW], predict, [has_answer], model="fake", experiment="evals")
+    assert metrics["model_errors"] == 2
+
+
+def test_main_evaluates_one_question_at_a_time(monkeypatch):
+    import os
+
+    monkeypatch.delenv("MLFLOW_GENAI_EVAL_MAX_WORKERS", raising=False)
+    monkeypatch.setattr(run, "load_set", lambda: [])
+    assert run.main([]) == 1
+    assert os.environ["MLFLOW_GENAI_EVAL_MAX_WORKERS"] == "1"

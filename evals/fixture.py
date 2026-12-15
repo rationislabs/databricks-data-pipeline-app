@@ -29,6 +29,8 @@ class FixtureQueries:
         self._df = df
 
     def hours(self, country: str, day: date) -> pd.DataFrame:
+        if not isinstance(day, date):  # Queries fails on a string too: same bug, same signal
+            raise TypeError(f"day must be a datetime.date, not {day!r}")
         df = self._df
         rows = df[(df["country"] == country) & (df["local_date"] == day)]
         return rows.sort_values("hour_utc")[COLUMNS].reset_index(drop=True)

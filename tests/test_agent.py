@@ -128,3 +128,43 @@ def test_setup_tracing_is_off_without_an_experiment():
 
     agent.setup_tracing({})
     assert not is_tracing_enabled()
+
+
+def test_to_json_of_a_row_and_an_array():
+    rows = FixtureQueries().hours("at", date(2026, 12, 15))
+    row = rows.sort_values("rank_cheap").iloc[0]  # a Series, as a hand-written tool returns
+    out = agent.json.loads(agent.to_json(row))
+    assert out["local_hour"] == 23 and out["local_date"] == "2026-12-15"
+    assert agent.to_json(np.array([1, 2])) == "[1, 2]"
+
+
+def test_a_timeout_is_the_time_limit():
+    a = ask(FakeModel([openai.APITimeoutError(request=_request())]))
+    assert a.stopped == "time_limit"
+
+
+def test_model_client_does_not_retry(monkeypatch):
+    import databricks.sdk
+
+    class Fake:
+        serving_endpoints = type(
+            "S",
+            (),
+            {
+                "get_open_ai_client": lambda self: openai.OpenAI(
+                    api_key="x", base_url="http://x.invalid"
+                )
+            },
+        )()
+
+    monkeypatch.setattr(databricks.sdk, "WorkspaceClient", Fake)
+    assert agent.model_client().max_retries == 0
+
+
+def test_reasoning_models_content_parts_become_text():
+    from types import SimpleNamespace
+
+    parts = [{"type": "reasoning", "summary": []}, {"type": "text", "text": "23:00."}]
+    msg = SimpleNamespace(role="assistant", content=parts, tool_calls=None)
+    model = FakeModel([SimpleNamespace(choices=[SimpleNamespace(message=msg)])])
+    assert ask(model).text == "23:00."

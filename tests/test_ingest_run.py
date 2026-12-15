@@ -250,3 +250,20 @@ def test_main_exits_0_with_only_warnings(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cli, "today_cet", lambda: date(2023, 1, 3))
     assert cli.main(["--local", str(tmp_path)]) == 0
     assert "warning: forecast si" in capsys.readouterr().err
+
+
+def test_a_range_of_only_tomorrow_before_the_auction_is_a_warning(tmp_path):
+    # Energy-Charts answers 404 "no content available" for a day not yet auctioned: on the last
+    # day of a month the price range for tomorrow is a range of its own.
+    store = volume.LocalDir(tmp_path)
+    caught_up(store, date(2026, 10, 30))
+
+    class NotYet(FakeApi):
+        def fetch(self, endpoint, area, start, end):
+            if start > date(2026, 10, 31):
+                self.calls.append((endpoint, area, start, end))
+                raise FetchError(f"{endpoint} {area} {start}..{end}: HTTP 404")
+            return super().fetch(endpoint, area, start, end)
+
+    s = run.run(store, NotYet(), today=date(2026, 10, 31), now=NOW, budget_s=3600)
+    assert s.errors == [] and len(s.warnings) == 7 and "HTTP 404" in s.warnings[0]

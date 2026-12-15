@@ -104,7 +104,7 @@ def green_hours():
 
 @dlt.table(
     name=f"{CATALOG}.gold.tomorrow_hours",
-    comment="Today and tomorrow per country and hour: forecast share, wholesale price, ranks.",
+    comment="Yesterday to the day after tomorrow per country and hour: forecast share, wholesale price, ranks.",
 )
 def tomorrow_hours():
     today = F.to_date(F.from_utc_timestamp(F.current_timestamp(), model.LOCAL_TZ))

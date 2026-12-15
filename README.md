@@ -70,7 +70,7 @@ only warns, plus freshness per area and the last runs.
 The Ask tab answers questions like "I need 3 hours for the dishwasher tomorrow in Austria,
 under 20 ct" with an agent: a Foundation Model endpoint in the workspace
 (`databricks-meta-llama-3-3-70b-instruct` by default, `ENERGY_AGENT_MODEL` in `app/app.yaml`)
-calls tools over `gold.tomorrow_hours`, today and tomorrow per country and hour, and shows
+calls tools over `gold.tomorrow_hours` (yesterday to the day after tomorrow, per country and hour) and shows
 "how I got this": every tool call and what it returned.
 
 - Prices are the **wholesale** day-ahead price, in ct/kWh and €/MWh, not a household bill.

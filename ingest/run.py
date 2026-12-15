@@ -87,6 +87,9 @@ def run(
         try:
             body = api.fetch(endpoint, area, start, end)
         except FetchError as e:
+            if start > today:  # only tomorrow, not auctioned yet: HTTP 404 "no content available"
+                summary.warnings.append(str(e))
+                continue
             summary.errors.append(str(e))
             failed.add((endpoint, area))
             continue

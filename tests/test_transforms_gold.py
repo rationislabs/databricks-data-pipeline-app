@@ -140,9 +140,17 @@ def test_before_the_auction_the_forecast_stands_alone(december):
     assert None not in ranks and min(ranks) == 1  # real data: some hours tie
 
 
-def test_only_today_and_tomorrow(december):
-    days = hours(december, date(2026, 12, 14)).select("local_date").distinct().collect()
-    assert {r.local_date for r in days} == {date(2026, 12, 14), date(2026, 12, 15)}
+def test_yesterday_through_the_day_after_tomorrow(december):
+    # wider than "today and tomorrow": after midnight the table still answers for the new
+    # tomorrow, and the AT forecast for the day after tomorrow is there, as in the eval fixture
+    days = hours(december, date(2026, 12, 15)).select("local_date").distinct().collect()
+    assert {r.local_date for r in days} == {
+        date(2026, 12, 14),
+        date(2026, 12, 15),
+        date(2026, 12, 16),
+    }
+    days = hours(december, date(2026, 12, 17)).select("local_date").distinct().collect()
+    assert {r.local_date for r in days} == {date(2026, 12, 16)}
 
 
 def test_a_23_hour_day(spark):

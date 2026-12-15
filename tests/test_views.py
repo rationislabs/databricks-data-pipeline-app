@@ -121,3 +121,20 @@ def test_warn_rules_match_the_pipeline():
     assert not views.WARN_RULES & (
         set(rules.POWER_DROP) | set(rules.PRICE_DROP) | set(rules.FORECAST_DROP)
     )
+
+
+def test_prices_for_tomorrow_are_not_ahead_of_the_clock():
+    import pandas as pd
+
+    df = pd.DataFrame(
+        {
+            "endpoint": ["price", "price", "power"],
+            "area": ["AT", "AT", "at"],
+            "age_hours": [-30.0, -60.0, -1.0],
+        }
+    )
+    assert views.freshness_table(df)["status"].tolist() == [
+        "ok",
+        "ahead of now: check the clock",
+        "ahead of now: check the clock",
+    ]

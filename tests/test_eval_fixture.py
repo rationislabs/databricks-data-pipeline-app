@@ -38,3 +38,10 @@ def test_the_fixture_covers_the_cases_the_evals_need():
     assert de["prices_published"].all() and not de["forecast_available"].any()
     at = q.hours("at", date(2026, 12, 16))
     assert at["forecast_available"].all() and not at["prices_published"].any()
+
+
+def test_fixture_queries_want_a_date_like_queries():
+    import pytest
+
+    with pytest.raises(TypeError):
+        FixtureQueries().hours("at", "2026-12-15")

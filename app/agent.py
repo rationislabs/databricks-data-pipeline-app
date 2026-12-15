@@ -6,7 +6,8 @@ The tools contract:
 - `tools.TOOLS`: OpenAI-format schemas, {"type": "function", "function": {name, description,
   parameters}}.
 - One module-level function per tool, same name, called as `fn(q, **args)`; `q.hours(country,
-  day)` gives the rows of gold.tomorrow_hours for one country and day.
+  day)` gives the rows of gold.tomorrow_hours for one country and day: `country` a lowercase
+  code ("at"), `day` a `datetime.date` (not a string), a pandas DataFrame back.
 - Return anything `to_json` can write; raise `ToolError("...")` with a message for the model.
 """
 
@@ -55,6 +56,10 @@ def _plain(value):
     """What json can write: numpy scalars as numbers, dates as ISO, rows as records, NaN as null."""
     if hasattr(value, "to_dict") and hasattr(value, "columns"):  # a DataFrame
         value = value.astype(object).where(value.notna(), None).to_dict("records")
+    elif hasattr(value, "to_dict"):  # a Series: one row
+        value = value.to_dict()
+    elif hasattr(value, "tolist") and getattr(value, "shape", ()) != ():  # a numpy array
+        value = value.tolist()
     if isinstance(value, dict):
         return {k: _plain(v) for k, v in value.items()}
     if isinstance(value, list | tuple):
@@ -135,13 +140,16 @@ def ask(
                     .message
                 )
                 span.set_outputs({"content": message.content, "tool_calls": _calls(message)})
+        except openai.APITimeoutError:
+            text = f"I could not finish within {time_limit_s:.0f} seconds."
+            return Answer(text, steps, "time_limit")
         except openai.RateLimitError:
             return Answer(RATE_LIMITED, steps, "model_error")
         except openai.APIError:
             log.exception("model call failed")
             return Answer(MODEL_DOWN, steps, "model_error")
         if not message.tool_calls:
-            return Answer(message.content or "", steps)
+            return Answer(_text(message.content), steps)
         messages.append(
             {"role": "assistant", "content": message.content, "tool_calls": _calls(message)}
         )
@@ -153,6 +161,13 @@ def ask(
             steps.append(Step(call.function.name, args, result))
             messages.append({"role": "tool", "tool_call_id": call.id, "content": to_json(result)})
     return Answer(f"I could not finish within {max_steps} steps.", steps, "step_limit")
+
+
+def _text(content) -> str:
+    """Reasoning models (gpt-oss) answer with parts; the answer is the text parts."""
+    if isinstance(content, list):
+        return "".join(p.get("text", "") for p in content if p.get("type") == "text")
+    return content or ""
 
 
 def _calls(message) -> list[dict]:
@@ -178,7 +193,8 @@ def setup_tracing(env=os.environ) -> None:
 
 
 def model_client():
-    """An OpenAI client for the workspace's serving endpoints, as the app's own identity."""
+    """An OpenAI client for the workspace's serving endpoints, as the app's own identity. No
+    retries: they would run past the time limit (each retry gets the whole timeout again)."""
     from databricks.sdk import WorkspaceClient
 
-    return WorkspaceClient().serving_endpoints.get_open_ai_client()
+    return WorkspaceClient().serving_endpoints.get_open_ai_client().with_options(max_retries=0)

@@ -94,12 +94,16 @@ def day_figure(frames: dict[str, pd.DataFrame]) -> go.Figure:
 
 
 def freshness_table(df: pd.DataFrame) -> pd.DataFrame:
-    def status(age: float) -> str:
-        if age < 0:  # clock skew or a bad timestamp: not "ok"
+    def status(age: float, endpoint: str) -> str:
+        # Prices reach the end of tomorrow (up to 48 h ahead); anything else ahead of now is
+        # clock skew or a bad timestamp: not "ok".
+        if age < (-48 if endpoint == "price" else 0):
             return "ahead of now: check the clock"
         return "stale" if age > STALE_HOURS else "ok"
 
-    return df.assign(status=[status(a) for a in df["age_hours"]])
+    return df.assign(
+        status=[status(a, e) for a, e in zip(df["age_hours"], df["endpoint"], strict=True)]
+    )
 
 
 # The pipeline's expect_all rules (pipeline/rules.py *_WARN); every other rule drops the row.

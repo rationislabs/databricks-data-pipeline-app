@@ -19,6 +19,9 @@ for p in (ROOT, ROOT / "app"):  # a plain script in the eval job: make both impo
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
+# evaluate() would first call the agent once more to check tracing: one more model call per run
+# (quota) and one more row in model_errors
+os.environ.setdefault("MLFLOW_GENAI_EVAL_SKIP_TRACE_VALIDATION", "True")
 
 import agent  # noqa: E402
 import mlflow  # noqa: E402
@@ -67,15 +70,28 @@ def predict_fn(client, model: str, *, tools=None, system: str | None = None) -> 
 
 
 def evaluate(rows: list[dict], predict: Callable, scorers: list, *, model: str, experiment: str):
+    """Metrics per scorer, plus model_errors: answers that are a rate limit or a dead endpoint,
+    not the agent's (a comparison with many of them compares luck)."""
+    errors = []
+
+    def counted(question: str, today: str) -> dict:
+        out = predict(question, today)
+        if out["stopped"] == "model_error":
+            errors.append(question)
+        return out
+
     mlflow.set_experiment(experiment)
     with mlflow.start_run(tags={"model": model}):
-        result = mlflow.genai.evaluate(data=rows, predict_fn=predict, scorers=scorers)
-    return {k: float(v) for k, v in result.metrics.items()}
+        result = mlflow.genai.evaluate(data=rows, predict_fn=counted, scorers=scorers)
+        mlflow.log_metric("model_errors", len(errors))
+    return {**{k: float(v) for k, v in result.metrics.items()}, "model_errors": len(errors)}
 
 
 def main(argv: list[str] | None = None) -> int:
     from evals.scorers import SCORERS
 
+    # one question at a time: Free Edition's pay-per-token limits are low
+    os.environ.setdefault("MLFLOW_GENAI_EVAL_MAX_WORKERS", "1")
     p = argparse.ArgumentParser(prog="python -m evals.run")
     p.add_argument("--model", default=agent.MODEL)
     p.add_argument("--limit", type=int, default=0, help="only the first N questions")
@@ -98,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
         experiment = f"/Users/{WorkspaceClient().current_user.me().user_name}/energy-agent"
     metrics = evaluate(
         rows,
-        predict_fn(agent.model_client(), args.model),
+        predict_fn(agent.model_client().with_options(max_retries=2), args.model),
         SCORERS,
         model=args.model,
         experiment=experiment,
