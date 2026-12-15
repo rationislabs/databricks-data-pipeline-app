@@ -4,3 +4,7 @@ env:
     valueFrom: sql-warehouse
   - name: ENERGY_CATALOG
     value: workspace  # the bundle variable `catalog`; Deploy writes vars.ENERGY_CATALOG here
+  - name: ENERGY_AGENT_MODEL
+    value: databricks-meta-llama-3-3-70b-instruct  # also the serving-endpoint resource in resources/app.yml
+  - name: MLFLOW_EXPERIMENT_ID
+    valueFrom: experiment  # traces of every question

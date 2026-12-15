@@ -93,10 +93,10 @@ def test_health():
     assert list(main.health(FakeQueries(down=True)))[-1] == (main.DOWN, None, None, None)
 
 
-def test_blocks_build_with_two_tabs():
+def test_tabs():
     demo = main.build(FakeQueries())
     labels = [c.label for c in demo.blocks.values() if c.__class__.__name__ == "Tab"]
-    assert labels == ["Explorer", "Health"]
+    assert labels == ["Explorer", "Ask", "Health"]
 
 
 def test_the_date_defaults_to_today_on_every_page_load():
@@ -156,3 +156,76 @@ class SetupBroken(FakeQueries):
 def test_setup_errors_get_their_own_message():
     assert list(main.explore(SetupBroken(), "at", "2026-10-07", ""))[-1] == (main.SETUP, None)
     assert list(main.health(SetupBroken()))[-1] == (main.SETUP, None, None, None)
+
+
+class NoTools:
+    TOOLS = []
+
+
+def test_empty_question():
+    assert list(main.answer(FakeQueries(), "  ", tools=NoTools))[-1] == (main.EMPTY, "")
+
+
+def test_answer_without_tools_says_so():
+    assert list(main.answer(FakeQueries(), "cheapest?", tools=NoTools))[-1] == (main.NO_TOOLS, "")
+
+
+def test_answer_shows_the_steps():
+    from evals.fixture import FixtureQueries
+    from tests.agent_fakes import FakeModel, example_tools, reply
+
+    model = FakeModel(
+        [
+            reply(calls=[("cheapest_hour", {"country": "at", "day": "2026-12-15"})]),
+            reply("23:00 is cheapest."),
+        ]
+    )
+    steps = list(
+        main.answer(
+            FixtureQueries(),
+            "cheapest tomorrow?",
+            tools=example_tools,
+            client_factory=lambda: model,
+            system="Today is {today}.",
+        )
+    )
+    assert steps[0] == ("Thinking…", "")
+    text, how = steps[-1]
+    assert text == "23:00 is cheapest." and "cheapest_hour" in how and '"local_hour": 23' in how
+
+
+def test_no_model_client_is_a_message_not_a_crash():
+    from tests.agent_fakes import example_tools
+
+    def broken():
+        raise ValueError("default auth: cannot configure default credentials")
+
+    last = list(main.answer(FakeQueries(), "x?", tools=example_tools, client_factory=broken))[-1]
+    assert last == (main.agent.MODEL_DOWN, "")
+
+
+def test_model_settings_agree():
+    import agent
+
+    env = {e["name"]: e for e in yaml.safe_load((ROOT / "app" / "app.yaml").read_text())["env"]}
+    app = yaml.safe_load((ROOT / "resources" / "app.yml").read_text())["resources"]["apps"][
+        "explorer"
+    ]
+    endpoint = next(r for r in app["resources"] if "serving_endpoint" in r)
+    assert env["ENERGY_AGENT_MODEL"]["value"] == agent.MODEL == endpoint["serving_endpoint"]["name"]
+    assert endpoint["serving_endpoint"]["permission"] == "CAN_QUERY"
+
+
+def test_app_resources_are_named_as_app_yaml_reads_them():
+    env = {e["name"]: e for e in yaml.safe_load((ROOT / "app" / "app.yaml").read_text())["env"]}
+    app = yaml.safe_load((ROOT / "resources" / "app.yml").read_text())["resources"]["apps"][
+        "explorer"
+    ]
+    names = {r["name"] for r in app["resources"]}
+    assert env["MLFLOW_EXPERIMENT_ID"]["valueFrom"] == "experiment" and "experiment" in names
+    experiment = yaml.safe_load((ROOT / "resources" / "experiment.yml").read_text())
+    assert experiment["resources"]["experiments"]["agent"]["name"].endswith("/energy-agent")
+
+
+def test_the_prompt_stub_has_the_today_placeholder():
+    assert "{today}" in (ROOT / "app" / "prompt.md").read_text()

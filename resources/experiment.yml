@@ -1,0 +1,4 @@
+resources:
+  experiments:
+    agent:
+      name: /Users/${workspace.current_user.userName}/energy-agent

@@ -13,10 +13,11 @@ GitHub Actions cron (every 6 h)            Databricks Free Edition (Asset Bundle
   then: job energy-refresh                     ▼  pipeline "energy" (triggered, serverless)
                                           bronze  power_raw, price_raw         Auto Loader, every file version
                                           silver  power_15min, price_15min     typed, newest file wins, expectations
-                                          gold    mix_hourly, mix_daily, price_vs_renewables, green_hours, freshness
+                                          gold    mix_hourly, mix_daily, price_vs_renewables, green_hours,
+                                                  tomorrow_hours, freshness
                                                │                        │
                                      AI/BI dashboard            Gradio app (SQL warehouse)
-                                     Mix · Prices · Compare     Explorer · Health
+                                     Mix · Prices · Compare     Explorer · Ask · Health
 ```
 
 ## Data
@@ -63,6 +64,22 @@ Silver applies expectations (SQL in `pipeline/rules.py`, tested locally with the
 Nothing ever fails the pipeline: one bad value must not stop seven countries. The app's
 Health tab shows, for the last completed run, rows checked per rule and whether the rule drops or
 only warns, plus freshness per area and the last runs.
+
+## Ask: the agent
+
+The Ask tab answers questions like "I need 3 hours for the dishwasher tomorrow in Austria,
+under 20 ct" with an agent: a Foundation Model endpoint in the workspace
+(`databricks-meta-llama-3-3-70b-instruct` by default, `ENERGY_AGENT_MODEL` in `app/app.yaml`)
+calls tools over `gold.tomorrow_hours`, today and tomorrow per country and hour, and shows
+"how I got this": every tool call and what it returned.
+
+- Prices are the **wholesale** day-ahead price, in ct/kWh and €/MWh, not a household bill.
+- The green part is Energy-Charts' renewable-share forecast (share of load), fetched once per
+  run per country. Not every country has one for tomorrow; then the answer is price-only and
+  says so. Tomorrow's prices arrive after the day-ahead auction: one ingest run is at 13:07 UTC.
+- The tools (`app/tools.py`), the system prompt (`app/prompt.md`), the evaluation set and its
+  scorers are written by hand, not generated: the point of this part is learning to build them.
+- Every question is traced to the MLflow experiment `energy-agent` in your user folder.
 
 ## Run it locally
 

@@ -1,14 +1,18 @@
-"""The Databricks App: the greenest and cheapest hours of a day (Explorer) and the
-pipeline's health. Databricks Apps runs `python main.py` (app.yaml)."""
+"""The Databricks App: the greenest and cheapest hours of a day (Explorer), questions to the
+agent (Ask) and the pipeline's health. Databricks Apps runs `python main.py` (app.yaml)."""
 
 from __future__ import annotations
 
+import logging
 import os
 from datetime import date, datetime
 from functools import partial
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import agent
 import gradio as gr
+import tools as user_tools
 import views
 from queries import Queries, Unavailable
 
@@ -19,6 +23,12 @@ SETUP = (
     "DATABRICKS_TOKEN, DATABRICKS_WAREHOUSE_ID), the tables don't exist yet, or the app has no "
     "permission. Run the pipeline once and apply the README's GRANT step."
 )
+
+
+PROMPT = Path(__file__).parent / "prompt.md"
+NO_TOOLS = "The agent has no tools yet: they go in app/tools.py."
+EMPTY = "Type a question, for example: when are the 3 cheapest hours in Austria tomorrow?"
+log = logging.getLogger(__name__)
 
 
 def today() -> str:
@@ -50,6 +60,43 @@ def explore(q, country: str, day_text, compare: str):
     yield text, (views.day_figure(shown) if shown else None)
 
 
+def how(steps: list[agent.Step]) -> str:
+    """One line per tool call: the tool, its arguments and what it returned (shortened)."""
+
+    def short(value) -> str:
+        text = agent.to_json(value)
+        return text if len(text) <= 500 else text[:499] + "…"
+
+    return "\n".join(f"- `{s.tool}` {short(s.args)} → {short(s.result)}" for s in steps)
+
+
+def answer(q, question: str, *, tools=None, client_factory=None, system=None):
+    tools = tools or user_tools
+    if not (question or "").strip():
+        yield EMPTY, ""
+        return
+    if not tools.TOOLS:
+        yield NO_TOOLS, ""
+        return
+    yield "Thinking…", ""
+    try:
+        client = (client_factory or agent.model_client)()
+    except Exception:  # noqa: BLE001 — no credentials or no endpoint: a message, and the log
+        log.exception("no model client")
+        yield agent.MODEL_DOWN, ""
+        return
+    result = agent.ask(
+        question,
+        client=client,
+        tools=tools,
+        q=q,
+        system=system if system is not None else PROMPT.read_text(),
+        today=date.fromisoformat(today()),
+        model=os.environ.get("ENERGY_AGENT_MODEL") or agent.MODEL,
+    )
+    yield result.text, how(result.steps)
+
+
 def health(q):
     yield WAITING, None, None, None
     try:
@@ -77,6 +124,14 @@ def build(q=None) -> gr.Blocks:
             text = gr.Markdown()
             plot = gr.Plot()
             explore_btn.click(partial(explore, q), [country, day, compare], [text, plot])
+        with gr.Tab("Ask"):
+            question = gr.Textbox(label="Question", placeholder=EMPTY.split(": ", 1)[1])
+            ask_btn = gr.Button("Ask", variant="primary")
+            reply = gr.Markdown()
+            with gr.Accordion("How I got this", open=False):
+                steps = gr.Markdown()
+            ask_btn.click(partial(answer, q), question, [reply, steps])
+            question.submit(partial(answer, q), question, [reply, steps])
         with gr.Tab("Health"):
             load = gr.Button("Load")
             status = gr.Markdown()
@@ -88,5 +143,6 @@ def build(q=None) -> gr.Blocks:
 
 
 if __name__ == "__main__":
+    agent.setup_tracing()
     port = int(os.environ.get("DATABRICKS_APP_PORT", "8000"))
     build().launch(server_name="0.0.0.0", server_port=port)

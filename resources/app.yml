@@ -2,7 +2,7 @@ resources:
   apps:
     explorer:
       name: energy-explorer
-      description: Greenest and cheapest hours of a day, and the pipeline's health
+      description: Greenest and cheapest hours of a day, an agent to ask, and the pipeline's health
       source_code_path: ../app
       resources:
         - name: sql-warehouse
@@ -10,3 +10,13 @@ resources:
           sql_warehouse:
             id: ${var.warehouse_id}
             permission: CAN_USE
+        - name: serving-endpoint
+          description: The agent's model (a Foundation Model endpoint)
+          serving_endpoint:
+            name: databricks-meta-llama-3-3-70b-instruct
+            permission: CAN_QUERY
+        - name: experiment
+          description: Where the agent's traces go
+          experiment:
+            experiment_id: ${resources.experiments.agent.id}
+            permission: CAN_EDIT
