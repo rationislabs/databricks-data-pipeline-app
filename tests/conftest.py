@@ -5,7 +5,12 @@ from pathlib import Path
 os.environ["TZ"] = "UTC"  # collected timestamps are naive; make them mean UTC
 time.tzset()
 
+os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
+
+import mlflow  # noqa: E402
 import pytest  # noqa: E402
+
+mlflow.tracing.disable()  # tests that check traces turn it on for themselves
 
 FIXTURES = Path(__file__).parent / "fixtures"
 EC = FIXTURES / "energy_charts"
