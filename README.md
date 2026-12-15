@@ -80,6 +80,11 @@ calls tools over `gold.tomorrow_hours`, today and tomorrow per country and hour,
 - The tools (`app/tools.py`), the system prompt (`app/prompt.md`), the evaluation set and its
   scorers are written by hand, not generated: the point of this part is learning to build them.
 - Every question is traced to the MLflow experiment `energy-agent` in your user folder.
+- Quality is measured, not felt: `uv run inv eval` asks every question of `evals/set.jsonl`
+  over a frozen copy of `tomorrow_hours` (`evals/fixture/`, built from real responses of
+  2026-12-14 by `python -m evals.build_fixture`), scores the answers with `evals/scorers.py`
+  and logs the run to MLflow, so a changed prompt or model shows up as a number. The
+  `energy-eval` job runs the same in the workspace.
 
 ## Run it locally
 
@@ -98,6 +103,7 @@ uv run inv ingest --since 2026-10-01  # fetch into data/ without Databricks
 | `uv run inv deploy` | `databricks bundle deploy` |
 | `uv run inv app` | run the app locally against your workspace |
 | `uv run inv requirements` | regenerate `app/requirements.txt` from `uv.lock` |
+| `uv run inv eval [--model M] [--limit N] [--local]` | score the agent on the frozen fixture (the model runs in your workspace) |
 
 Everything except `test`, `lint`, `requirements` and a local `ingest` talks to your workspace
 and reads it from the environment: `DATABRICKS_HOST` plus `DATABRICKS_TOKEN` (or

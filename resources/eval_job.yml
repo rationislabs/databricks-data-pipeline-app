@@ -1,0 +1,16 @@
+resources:
+  jobs:
+    eval:
+      name: energy-eval
+      description: Runs evals/run.py on the frozen fixture against a workspace model (by hand only)
+      tasks:
+        - task_key: eval
+          environment_key: eval
+          spark_python_task:
+            python_file: ../evals/run.py
+      environments:
+        - environment_key: eval
+          spec:
+            client: "2"
+            dependencies:
+              - -r ${workspace.file_path}/app/requirements.txt

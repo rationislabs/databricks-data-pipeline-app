@@ -47,3 +47,11 @@ def app(c):
     """Run the app locally on http://127.0.0.1:8000 against the workspace in your env
     (DATABRICKS_HOST + auth, DATABRICKS_WAREHOUSE_ID)."""
     c.run("cd app && uv run python main.py", pty=True)
+
+
+@task
+def eval(c, model="", limit=0, local=False):  # noqa: A001 — the command is `inv eval`
+    """Score the agent on evals/set.jsonl over the frozen fixture (needs your Databricks login:
+    the model runs in the workspace). --local logs to mlruns.db instead of the workspace."""
+    flags = (f" --model {model}" if model else "") + (f" --limit {limit}" if limit else "")
+    c.run(f"uv run python -m evals.run{flags}{' --local' if local else ''}", pty=True)
