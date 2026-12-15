@@ -33,7 +33,7 @@ ORDER BY local_hour"""
 
 # The agent's data layer: rows of one country and day, nothing searched or ranked here.
 HOURS = """SELECT local_date, local_hour, renewable_share, eur_mwh, ct_kwh, rank_green, rank_cheap,
-  prices_published, forecast_available
+  prices_published, forecast_available, forecast_hours
 FROM {c}.gold.tomorrow_hours
 WHERE country = :country AND local_date = :day
 ORDER BY hour_utc"""

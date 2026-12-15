@@ -67,6 +67,7 @@ def test_eval_job_points_at_the_harness():
     )
     env = next(e for e in job["environments"] if e["environment_key"] == task["environment_key"])
     assert any("app/requirements.txt" in d for d in env["spec"]["dependencies"])
+    assert any(d.startswith("mlflow>=") for d in env["spec"]["dependencies"])
 
 
 def test_rate_limited_rows_are_counted_not_hidden(tmp_path, monkeypatch):
@@ -94,3 +95,10 @@ def test_main_evaluates_one_question_at_a_time(monkeypatch):
     monkeypatch.setattr(run, "load_set", lambda: [])
     assert run.main([]) == 1
     assert os.environ["MLFLOW_GENAI_EVAL_MAX_WORKERS"] == "1"
+
+
+@pytest.mark.parametrize("row", run.load_set(), ids=lambda r: r["inputs"]["question"][:40])
+def test_every_question_of_the_users_set_runs(row):
+    """Does it run, not how well: the user's tools and prompt with a model that just answers."""
+    out = run.predict_fn(FakeModel([reply("ok")]), "fake")(**row["inputs"])
+    assert out == {"answer": "ok", "steps": [], "stopped": None}

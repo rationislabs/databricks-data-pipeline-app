@@ -158,7 +158,8 @@ def tomorrow_hours(forecast: DataFrame, price: DataFrame, today: Column) -> Data
     """Yesterday through the day after tomorrow per country and hour (so "tomorrow" still
     answers after midnight, before the next refresh): forecast renewable share and wholesale price
     (€/MWh and ct/kWh), either side null when missing, ranked per day (1 = greenest, 1 =
-    cheapest; null where the value is null), and per-day flags for what exists."""
+    cheapest; null where the value is null), per-day flags for what exists, and how many hours of
+    the day have a forecast (a forecast fetched mid-day can cover only part of a day)."""
     share = forecast.groupBy("country", F.date_trunc("hour", "ts_utc").alias("hour_utc")).agg(
         F.avg("ren_share").alias("renewable_share")
     )
@@ -192,6 +193,7 @@ def tomorrow_hours(forecast: DataFrame, price: DataFrame, today: Column) -> Data
         rank("eur_mwh", F.col("eur_mwh").asc_nulls_last()).alias("rank_cheap"),
         (F.count("eur_mwh").over(day) > 0).alias("prices_published"),
         (F.count("renewable_share").over(day) > 0).alias("forecast_available"),
+        F.count("renewable_share").over(day).alias("forecast_hours"),  # < 23: a partial day
     )
 
 

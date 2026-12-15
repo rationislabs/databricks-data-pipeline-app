@@ -15,6 +15,7 @@ COLUMNS = [
     "rank_cheap",
     "prices_published",
     "forecast_available",
+    "forecast_hours",
 ]
 
 

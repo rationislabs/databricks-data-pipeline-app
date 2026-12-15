@@ -229,3 +229,11 @@ def test_app_resources_are_named_as_app_yaml_reads_them():
 
 def test_the_prompt_stub_has_the_today_placeholder():
     assert "{today}" in (ROOT / "app" / "prompt.md").read_text()
+
+
+def test_the_app_ships_mlflow_tracing_not_all_of_mlflow():
+    lines = (ROOT / "app" / "requirements.txt").read_text().splitlines()
+    assert any(line.startswith("mlflow-tracing==") for line in lines)
+    assert not any(
+        line.startswith(("mlflow==", "mlflow-skinny==", "scikit-learn==")) for line in lines
+    )

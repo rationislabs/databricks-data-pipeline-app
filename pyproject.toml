@@ -10,7 +10,7 @@ dependencies = [
 
 [tool.uv]
 package = false
-default-groups = ["dev", "spark", "app"]
+default-groups = ["dev", "spark", "app", "eval"]
 # gradio caps pillow <13, but 12.x has critical CVEs and the app never decodes images.
 override-dependencies = ["pillow>=13"]
 
@@ -31,7 +31,11 @@ app = [
   "pandas>=2.2,<4",
   "databricks-sql-connector>=4.6,<5",
   "openai>=2,<3",
-  "mlflow>=3.1,<4",
+  "mlflow-tracing>=3.1,<4",  # the app only traces; evals need all of mlflow (group eval)
+]
+
+eval = [
+  "mlflow>=3.1,<4",  # mlflow.genai.evaluate; depends on mlflow-tracing, so no clash
 ]
 
 [tool.pytest.ini_options]

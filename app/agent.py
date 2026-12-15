@@ -31,6 +31,9 @@ MAX_STEPS = 6  # model calls per question
 TIME_LIMIT_S = 60.0  # per question; also bounds each model call
 RATE_LIMITED = "The model is busy or today's quota is used up. Try again later."
 MODEL_DOWN = "The model endpoint didn't answer. Try again in a moment."
+NO_ANSWER = (
+    "The model gave no answer (it may have run out of room). Try again, or ask more narrowly."
+)
 log = logging.getLogger(__name__)
 
 
@@ -49,7 +52,7 @@ class Step:
 class Answer:
     text: str
     steps: list[Step] = field(default_factory=list)
-    stopped: str | None = None  # None, "step_limit", "time_limit", "model_error"
+    stopped: str | None = None  # None, "step_limit", "time_limit", "model_error", "tools"
 
 
 def _plain(value):
@@ -77,6 +80,18 @@ def _plain(value):
 
 def to_json(value) -> str:
     return json.dumps(_plain(value), allow_nan=False, default=str)
+
+
+def tool_problems(tools) -> list[str]:
+    """Mistakes in tools.TOOLS that would otherwise surface as a crash or a misleading error."""
+    problems = []
+    for i, t in enumerate(tools.TOOLS):
+        name = (t.get("function") or {}).get("name") if isinstance(t, dict) else None
+        if not name:
+            problems.append(f"TOOLS[{i}] has no function name")
+        elif not callable(getattr(tools, name, None)):
+            problems.append(f"tool {name} has a schema but no function")
+    return problems
 
 
 def _call(tools, q, name: str, arguments: str):
@@ -122,6 +137,8 @@ def ask(
         {"role": "system", "content": system.replace("{today}", today.isoformat())},
         {"role": "user", "content": question},
     ]
+    if problems := tool_problems(tools):
+        return Answer("The tools have problems: " + "; ".join(problems) + ".", [], "tools")
     steps: list[Step] = []
     started = clock()
     for _ in range(max_steps):
@@ -149,7 +166,7 @@ def ask(
             log.exception("model call failed")
             return Answer(MODEL_DOWN, steps, "model_error")
         if not message.tool_calls:
-            return Answer(_text(message.content), steps)
+            return Answer(_text(message.content) or NO_ANSWER, steps)
         messages.append(
             {"role": "assistant", "content": message.content, "tool_calls": _calls(message)}
         )
@@ -194,7 +211,16 @@ def setup_tracing(env=os.environ) -> None:
 
 def model_client():
     """An OpenAI client for the workspace's serving endpoints, as the app's own identity. No
-    retries: they would run past the time limit (each retry gets the whole timeout again)."""
+    retries: they would run past the time limit (each retry gets the whole timeout again).
+    Built here: the SDK's get_open_ai_client is deprecated in favour of another package."""
     from databricks.sdk import WorkspaceClient
 
-    return WorkspaceClient().serving_endpoints.get_open_ai_client().with_options(max_retries=0)
+    cfg = WorkspaceClient().config
+    # ponytail: the token is read once; fine for a client made per question. A long-lived client
+    # would need databricks-openai's refreshing auth.
+    return openai.OpenAI(
+        base_url=f"{cfg.host}/serving-endpoints",
+        api_key="unused",  # the Authorization header below wins
+        default_headers=cfg.authenticate(),
+        max_retries=0,
+    )

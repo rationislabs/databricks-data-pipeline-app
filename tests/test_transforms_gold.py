@@ -173,3 +173,26 @@ def test_a_23_hour_day(spark):
         "local_date = '2027-03-28'"
     )
     assert t.count() == 23 and sorted(r.rank_green for r in t.collect()) == list(range(1, 24))
+    assert {r.forecast_hours for r in t.collect()} == {23}
+
+
+def test_a_partly_forecast_day_says_how_much(spark):
+    from datetime import timedelta
+
+    from pyspark.sql import functions as F
+
+    start = datetime(2026, 12, 15, 5, 0)  # 06:00 local; six hours of forecast only
+    rows = [
+        ("cz", "Europe/Vienna", start, start + timedelta(minutes=15 * i), None, 50.0)
+        for i in range(24)
+    ]
+    fc = spark.createDataFrame(
+        rows,
+        "country string, timezone string, fetched_at timestamp, ts_utc timestamp, "
+        "local_date date, ren_share double",
+    )
+    t = transforms.tomorrow_hours(
+        fc, spark.createDataFrame([], PRICE_COLS), F.lit(date(2026, 12, 14))
+    )
+    r = t.filter("local_date = '2026-12-15'").first()
+    assert r.forecast_available and r.forecast_hours == 6

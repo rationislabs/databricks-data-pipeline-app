@@ -143,22 +143,22 @@ def test_a_timeout_is_the_time_limit():
     assert a.stopped == "time_limit"
 
 
-def test_model_client_does_not_retry(monkeypatch):
+def test_model_client_does_not_retry_and_is_not_deprecated(monkeypatch):
+    import warnings
+    from types import SimpleNamespace
+
     import databricks.sdk
 
-    class Fake:
-        serving_endpoints = type(
-            "S",
-            (),
-            {
-                "get_open_ai_client": lambda self: openai.OpenAI(
-                    api_key="x", base_url="http://x.invalid"
-                )
-            },
-        )()
-
-    monkeypatch.setattr(databricks.sdk, "WorkspaceClient", Fake)
-    assert agent.model_client().max_retries == 0
+    config = SimpleNamespace(
+        host="https://dbc.example", authenticate=lambda: {"Authorization": "Bearer t0k"}
+    )
+    monkeypatch.setattr(databricks.sdk, "WorkspaceClient", lambda: SimpleNamespace(config=config))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        client = agent.model_client()
+    assert client.max_retries == 0
+    assert str(client.base_url).rstrip("/") == "https://dbc.example/serving-endpoints"
+    assert client._custom_headers["Authorization"] == "Bearer t0k"
 
 
 def test_reasoning_models_content_parts_become_text():
@@ -168,3 +168,26 @@ def test_reasoning_models_content_parts_become_text():
     msg = SimpleNamespace(role="assistant", content=parts, tool_calls=None)
     model = FakeModel([SimpleNamespace(choices=[SimpleNamespace(message=msg)])])
     assert ask(model).text == "23:00."
+
+
+class BrokenTools:
+    TOOLS = [
+        {"type": "function", "function": {"name": "cheapest_hour", "parameters": {}}},
+        {"type": "function", "function": {"name": "greenest_hour", "parameters": {}}},
+        {"type": "function"},
+    ]
+    cheapest_hour = staticmethod(example_tools.cheapest_hour)
+
+
+def test_tool_problems_are_named_before_the_model_is_called():
+    model = FakeModel([reply("never")])
+    a = agent.ask("x", client=model, tools=BrokenTools, q=FixtureQueries(), system="", today=TODAY)
+    assert a.stopped == "tools" and model.calls == []
+    assert "greenest_hour has a schema but no function" in a.text
+    assert "TOOLS[2] has no function name" in a.text
+    assert agent.tool_problems(example_tools) == []
+
+
+def test_an_empty_answer_says_so():
+    a = ask(FakeModel([reply("")]))
+    assert a.text == agent.NO_ANSWER and a.stopped is None
