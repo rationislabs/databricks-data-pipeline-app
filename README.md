@@ -77,6 +77,7 @@ calls tools over `gold.tomorrow_hours` (yesterday to the day after tomorrow, per
 - The green part is Energy-Charts' renewable-share forecast (share of load), fetched once per
   run per country. Not every country has one for tomorrow; then the answer is price-only and
   says so. Tomorrow's prices arrive after the day-ahead auction: one ingest run is at 13:07 UTC.
+  Germany and Switzerland publish tomorrow's forecast in the evening: another run is at 21:37 UTC.
 - The tools (`app/tools.py`), the system prompt (`app/prompt.md`), the evaluation set and its
   scorers are written by hand, not generated: the point of this part is learning to build them.
 - Every question is traced to the MLflow experiment `energy-agent` in your user folder.

@@ -136,6 +136,14 @@ def test_clean_env_drops_empty_databricks_vars():
     assert env == {"DATABRICKS_HOST": "https://x", "OTHER": ""}
 
 
+def test_clean_env_keeps_only_the_host_of_a_pasted_browser_url():
+    """A workspace URL copied from the browser ends in /?o=<id>; with it the Files API answers
+    with the workspace's HTML page and the cursor read crashed (2026-12-16)."""
+    env = {"DATABRICKS_HOST": "https://dbc-1.cloud.databricks.com/?o=123"}
+    cli.clean_env(env)
+    assert env == {"DATABRICKS_HOST": "https://dbc-1.cloud.databricks.com"}
+
+
 def fake_workspace(state):
     run_ = SimpleNamespace(state=SimpleNamespace(result_state=SimpleNamespace(value=state)))
     jobs = SimpleNamespace(

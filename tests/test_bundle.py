@@ -92,6 +92,8 @@ def test_workflows_are_gated_and_pinned():
     ingest = load(".github/workflows/ingest.yml")
     assert ingest[True]["schedule"][0]["cron"] == "23 */6 * * *"  # PyYAML reads `on:` as True
     assert ingest[True]["schedule"][1]["cron"] == "7 13 * * *"  # after the day-ahead auction
+    # de and ch publish tomorrow's forecast between 18:00 and 21:30 UTC (seen 2026-12-16)
+    assert ingest[True]["schedule"][2]["cron"] == "37 21 * * *"
 
 
 def test_deploy_never_runs_fork_code():

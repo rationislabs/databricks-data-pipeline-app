@@ -3,6 +3,7 @@ on:
   schedule:
     - cron: "23 */6 * * *"
     - cron: "7 13 * * *" # after the day-ahead auction: tomorrow's prices the same afternoon
+    - cron: "37 21 * * *" # de and ch publish tomorrow's renewable-share forecast in the evening
   workflow_dispatch:
     inputs:
       since:

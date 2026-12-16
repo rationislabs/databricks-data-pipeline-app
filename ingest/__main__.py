@@ -11,6 +11,7 @@ import re
 import sys
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from . import energy_charts, volume
@@ -22,9 +23,14 @@ def today_cet() -> date:
 
 
 def clean_env(env=os.environ) -> None:
-    """GitHub passes unset secrets as empty strings; empty DATABRICKS_* vars confuse auth."""
+    """GitHub passes unset secrets as empty strings; empty DATABRICKS_* vars confuse auth. A
+    host pasted from the browser (`https://…/?o=<id>`) is cut to scheme and host: the SDK would
+    send every call to the workspace's web page."""
     for k in [k for k, v in env.items() if k.startswith("DATABRICKS_") and not v]:
         del env[k]
+    if host := env.get("DATABRICKS_HOST"):
+        u = urlsplit(host)
+        env["DATABRICKS_HOST"] = f"{u.scheme}://{u.netloc}"
 
 
 REFRESH_TIMEOUT = timedelta(hours=2)
