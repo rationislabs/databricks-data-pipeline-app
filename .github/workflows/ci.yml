@@ -32,9 +32,12 @@ jobs:
           uv export --frozen --no-emit-project -o "$RUNNER_TEMP/requirements.txt"
           # orjson PYSEC-2026-4403..4406: no fixed release yet (3.13.0 is affected too).
           # Drop these ignores once orjson ships a fix.
+          # pillow GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940): ImageMath divide crash on a crafted TIFF; no fixed release yet
+          # (13.0.0 is the latest) and nothing here uses ImageMath. Drop the ignore once pillow ships a fix.
           uvx pip-audit==2.10.1 --disable-pip -r "$RUNNER_TEMP/requirements.txt" \
             --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 \
-            --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406
+            --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406 \
+            --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
   validate:
     # The bundle check needs a workspace: skipped until DATABRICKS_HOST is set.
