@@ -1,3 +1,4 @@
+import re
 import subprocess
 from datetime import date
 from pathlib import Path
@@ -235,8 +236,8 @@ def test_the_app_ships_mlflow_tracing_not_all_of_mlflow():
     lines = (ROOT / "app" / "requirements.txt").read_text().splitlines()
     assert any(line.startswith("mlflow-tracing==") for line in lines)
     assert not any(
-        line.startswith(("mlflow==", "mlflow-skinny==", "scikit-learn==")) for line in lines
-    )
+        line.startswith(("mlflow==", "scikit-learn==")) for line in lines
+    )  # mlflow-skinny is allowed: see test_requirements_upgrade_the_preinstalled_mlflow_skinny
 
 
 def test_app_requirements_resolve_without_overrides():
@@ -273,3 +274,15 @@ def test_app_requirements_resolve_without_overrides():
             if pinned is not None and not dep.specifier.contains(pinned, prereleases=True):
                 broken.append(f"{name} needs {dep}, pinned {pinned}")
     assert broken == []
+
+
+def test_requirements_upgrade_the_preinstalled_mlflow_skinny():
+    # Databricks Apps preinstalls mlflow-skinny 2.16.2; mlflow-tracing 3 shares its mlflow/
+    # package folder, so pip left a mix and `import mlflow` crashed the app at startup
+    # (2026-12-24). Pinning mlflow-skinny to the tracing version makes pip replace it.
+    pins = dict(
+        re.match(r"([\w.-]+)==([\w.]+)", line).groups()
+        for line in (ROOT / "app" / "requirements.txt").read_text().splitlines()
+        if re.match(r"[\w.-]+==", line)
+    )
+    assert pins.get("mlflow-skinny") == pins["mlflow-tracing"]
