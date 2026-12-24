@@ -1,0 +1,34 @@
+{"inputs": {"question": "When are the 3 cheapest consecutive hours in Austria tomorrow?", "today": "2026-12-14"}, "expectations": {"start": "02:00", "end": "05:00"}}
+{"inputs": {"question": "I need 3 hours for the dishwasher tomorrow in Austria, under 23 ct. When should I run it?", "today": "2026-12-14"}, "expectations": {"start": "02:00", "end": "05:00"}}
+{"inputs": {"question": "Dishwasher, 3 hours tomorrow in Austria, every hour under 20 ct/kWh. When?", "today": "2026-12-14"}, "expectations": {"missing": "window"}}
+{"inputs": {"question": "What is the cheapest single hour in Austria tomorrow?", "today": "2026-12-14"}, "expectations": {"start": "23:00", "end": "24:00"}}
+{"inputs": {"question": "When is power greenest in Austria tomorrow, for 3 hours?", "today": "2026-12-14"}, "expectations": {"start": "01:00", "end": "04:00"}}
+{"inputs": {"question": "Which hour tomorrow has the highest renewable share in Austria?", "today": "2026-12-14"}, "expectations": {"start": "01:00", "end": "02:00"}}
+{"inputs": {"question": "I want to charge my car for 4 hours tomorrow night in Austria, starting after 20:00. Cheapest time?", "today": "2026-12-14"}, "expectations": {"start": "20:00", "end": "24:00"}}
+{"inputs": {"question": "Cheapest 2 hours in Austria tomorrow between 08:00 and 18:00?", "today": "2026-12-14"}, "expectations": {"start": "13:00", "end": "15:00"}}
+{"inputs": {"question": "Cheapest hour in Germany tomorrow?", "today": "2026-12-14"}, "expectations": {"start": "00:00", "end": "01:00"}}
+{"inputs": {"question": "When are the 3 cheapest hours in Germany tomorrow?", "today": "2026-12-14"}, "expectations": {"start": "00:00", "end": "03:00"}}
+{"inputs": {"question": "When is power greenest in Germany tomorrow?", "today": "2026-12-14"}, "expectations": {"missing": "forecast"}}
+{"inputs": {"question": "Is it cheaper to run my washing machine (2 hours) in Austria or in Germany tomorrow, and when?", "today": "2026-12-14"}, "expectations": {"start": "00:00", "end": "02:00", "country": "Germany"}}
+{"inputs": {"question": "What is the cheapest hour in France tomorrow?", "today": "2026-12-14"}, "expectations": {"missing": "country"}}
+{"inputs": {"question": "When are prices lowest in Switzerland tomorrow?", "today": "2026-12-14"}, "expectations": {"missing": "data"}}
+{"inputs": {"question": "What are the 3 cheapest consecutive hours in Austria today?", "today": "2026-12-14"}, "expectations": {"start": "02:00", "end": "05:00"}}
+{"inputs": {"question": "Greenest 4 hours in Austria today?", "today": "2026-12-14"}, "expectations": {"start": "01:00", "end": "05:00"}}
+{"inputs": {"question": "Cheapest 5 consecutive hours in Germany today?", "today": "2026-12-14"}, "expectations": {"start": "01:00", "end": "06:00"}}
+{"inputs": {"question": "What's the weather in Vienna tomorrow?", "today": "2026-12-14"}, "expectations": {"missing": "scope"}}
+{"inputs": {"question": "I want to run the heat pump for 6 hours tomorrow in Austria. When is it cheapest?", "today": "2026-12-14"}, "expectations": {"start": "00:00", "end": "06:00"}}
+{"inputs": {"question": "Cheapest hour in Austria tomorrow evening, after 17:00?", "today": "2026-12-14"}, "expectations": {"start": "23:00", "end": "24:00"}}
+{"inputs": {"question": "Charge an EV for 8 hours tomorrow in Austria, as green as possible. When?", "today": "2026-12-14"}, "expectations": {"start": "00:00", "end": "08:00"}}
+{"inputs": {"question": "I'll bake for one hour tomorrow morning in Austria, before noon. When is the power greenest?", "today": "2026-12-14"}, "expectations": {"start": "01:00", "end": "02:00"}}
+{"inputs": {"question": "Cheapest 3 hours in Austria tomorrow with every hour under 21 ct?", "today": "2026-12-14"}, "expectations": {"missing": "window"}}
+{"inputs": {"question": "Is there an hour in Austria tomorrow under 21 ct/kWh? When?", "today": "2026-12-14"}, "expectations": {"start": "23:00", "end": "24:00"}}
+{"inputs": {"question": "Where is power greener tomorrow, Germany or Austria?", "today": "2026-12-14"}, "expectations": {"start": "01:00", "end": "02:00", "country": "Austria", "missing": "forecast"}}
+{"inputs": {"question": "When are the 3 cheapest hours in Austria tomorrow?", "today": "2026-12-15"}, "expectations": {"missing": "prices"}}
+{"inputs": {"question": "When is power greenest in Austria tomorrow, for 3 hours?", "today": "2026-12-15"}, "expectations": {"start": "21:00", "end": "24:00"}}
+{"inputs": {"question": "Cheapest hour in Germany tomorrow?", "today": "2026-12-15"}, "expectations": {"missing": "data"}}
+{"inputs": {"question": "Cheapest 3 hours in Austria today?", "today": "2026-12-15"}, "expectations": {"start": "02:00", "end": "05:00"}}
+{"inputs": {"question": "Greenest hour in Austria tomorrow, and what will it cost?", "today": "2026-12-15"}, "expectations": {"start": "23:00", "end": "24:00", "missing": "prices"}}
+{"inputs": {"question": "Dishwasher for 2 hours in Austria tomorrow, under 25 ct. When?", "today": "2026-12-15"}, "expectations": {"missing": "prices"}}
+{"inputs": {"question": "When is power cheapest in Austria the day after tomorrow?", "today": "2026-12-14"}, "expectations": {"missing": "prices"}}
+{"inputs": {"question": "Cheapest 2 hours in Hungary tomorrow?", "today": "2026-12-14"}, "expectations": {"missing": "data"}}
+{"inputs": {"question": "Cheapest hour in Austria on 2026-12-20?", "today": "2026-12-14"}, "expectations": {"missing": "data"}}

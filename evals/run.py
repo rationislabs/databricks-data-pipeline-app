@@ -49,6 +49,8 @@ def load_set(path: Path = SET) -> list[dict]:
 
 
 def predict_fn(client, model: str, *, tools=None, system: str | None = None) -> Callable:
+    """`client` is a model client, or a function that makes one: then each question gets a
+    fresh client, so a run longer than the OAuth token's life keeps working."""
     if tools is None:
         import tools  # the user's, in app/
     system = system if system is not None else PROMPT.read_text()
@@ -57,7 +59,7 @@ def predict_fn(client, model: str, *, tools=None, system: str | None = None) -> 
     def predict(question: str, today: str) -> dict:
         a = agent.ask(
             question,
-            client=client,
+            client=client() if callable(client) else client,
             tools=tools,
             q=q,
             system=system,
@@ -114,7 +116,7 @@ def main(argv: list[str] | None = None) -> int:
         experiment = f"/Users/{WorkspaceClient().current_user.me().user_name}/energy-agent"
     metrics = evaluate(
         rows,
-        predict_fn(agent.model_client().with_options(max_retries=2), args.model),
+        predict_fn(lambda: agent.model_client().with_options(max_retries=2), args.model),
         SCORERS,
         model=args.model,
         experiment=experiment,

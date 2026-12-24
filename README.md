@@ -78,14 +78,35 @@ calls tools over `gold.tomorrow_hours` (yesterday to the day after tomorrow, per
   run per country. Not every country has one for tomorrow; then the answer is price-only and
   says so. Tomorrow's prices arrive after the day-ahead auction: one ingest run is at 13:07 UTC.
   Germany and Switzerland publish tomorrow's forecast in the evening: another run is at 21:37 UTC.
-- The tools (`app/tools.py`), the system prompt (`app/prompt.md`), the evaluation set and its
-  scorers are written by hand, not generated: the point of this part is learning to build them.
+- Three tools in `app/tools.py`: `best_window` (the cheapest or greenest block of N
+  consecutive hours, with an optional price cap and time range), `compare_countries` and
+  `day_hours`. The tools do the arithmetic and return few, rounded numbers; the model only copies
+  them. When the data says no (prices not published yet, no forecast, a country not covered, no
+  hours under the cap) a tool says so in words, and the system prompt (`app/prompt.md`) makes the
+  answer say it too.
 - Every question is traced to the MLflow experiment `energy-agent` in your user folder.
 - Quality is measured, not felt: `uv run inv eval` asks every question of `evals/set.jsonl`
   over a frozen copy of `tomorrow_hours` (`evals/fixture/`, built from real responses of
   2026-12-14 by `python -m evals.build_fixture`), scores the answers with `evals/scorers.py`
   and logs the run to MLflow, so a changed prompt or model shows up as a number. The
   `energy-eval` job runs the same in the workspace.
+
+The evaluation set has 34 questions, among them the failure cases: prices not published yet, no
+forecast, a country not covered, no hours under a cap, off-topic. Each expected window comes from
+the tools over the fixture, not from a model. Scorers (`evals/scorers.py`): `window_correct`,
+`numbers_from_tools` (every number in the answer is in a tool result), `says_missing`,
+`used_a_tool`, `finished`, and an LLM judge `honest_and_clear` (`databricks-gpt-oss-120b`, a
+different model family from the default agent model).
+
+Results on 2026-12-24 (passed / applicable; a scorer skips the rows it does not apply to):
+
+| Model | Window | Numbers from tools | Says what is missing | Finished | Judge |
+|---|---|---|---|---|---|
+| `databricks-meta-llama-3-3-70b-instruct` (default) | 21/22 | 34/34 | 14/14 | 34/34 | 26/34 |
+| `databricks-gpt-oss-120b` | 21/22 | 33/33 | 13/14 | 33/34 | 28/34 |
+
+No clear winner, so the default stays. Most judge failures are answers that give a price without
+saying "wholesale".
 
 ## Run it locally
 

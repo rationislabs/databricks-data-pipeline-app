@@ -56,6 +56,21 @@ def test_harness_runs_end_to_end_with_a_fake_model(tmp_path):
     assert metrics["has_answer/mean"] == 1.0
 
 
+def test_a_client_factory_gives_each_question_a_fresh_client():
+    # one client for a whole run kept the OAuth token it was built with: past its expiry every
+    # question failed with "Invalid Token" (2026-12-24)
+    made = []
+
+    def factory():
+        made.append(FakeModel([reply("ok")]))
+        return made[-1]
+
+    predict = run.predict_fn(factory, "fake", tools=example_tools, system="")
+    predict(**ROW["inputs"])
+    predict(**ROW["inputs"])
+    assert len(made) == 2 and all(len(m.calls) == 1 for m in made)
+
+
 def test_eval_job_points_at_the_harness():
     job = yaml.safe_load((ROOT / "resources" / "eval_job.yml").read_text())["resources"]["jobs"][
         "eval"
